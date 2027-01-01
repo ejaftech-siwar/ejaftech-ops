@@ -27,6 +27,7 @@ Girêk is a web app in plain JavaScript (no framework). This repository is publi
 
 ## Known traps
 - All modules share one global scope: a `const` or `let` name may stand in one file only.
+- Two functions of one name do not fail: the one of the later file silently takes the place of the other. Look a new name up in all files first (`grep -n "function name\b" [0-9]*.js`).
 - `build-min.js` does not check the syntax: run `node --check` on the file first.
 - In `onclick="..."` only functions that are global can be called.
 - On a phone a field reports its value in the middle of the tap on the next button. A window that draws itself anew at that moment uses `uiHeld` and `uiPatch` (`01-core.js`, example: `svAgain` in `158`), and no button that somebody may use is switched off without a word.

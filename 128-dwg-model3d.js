@@ -23,8 +23,8 @@ function _dwMxLb(it){ if(!it || !it.k) return "Part"; const F = typeof DW_FX !==
 const _dwMxName = o => { for(let q = o; q; q = q.parent) if(q.name && q.type !== "Scene") return q.name; return ""; };
 const _dwMxKind = o => { for(let q = o; q; q = q.parent) if(q.userData && q.userData.kn) return q !== o && /^Parking bays/.test(q.userData.kn) ? "Car" : q.userData.kn; return ""; };
 // What turns: k → [axis, how far (radians), its origin in the thing's own axes from its measures b]
-const DW_MX_TURN = {boom:["x", 1.4, () => [0, 0.02, 0.86]], "gsw1":["z", -1.45, b => [0, b.max.y, 0]], "gsw-1":["z", 1.45, b => [0, b.min.y, 0]], rkd:["z", -1.9, b => [b.min.x, b.min.y, 0]], ptz:["z", 0, () => [0, 0, 0]]};
-const DW_MX_NM = {boom:"arm", "gsw1":"wing", "gsw-1":"wing", rkd:"door", ptz:"head"};
+const DW_MX_TURN = {boom:["x", 1.4, () => [0, 0.02, 0.86]], "gsw1":["z", -1.45, b => [0, b.max.y, 0]], "gsw-1":["z", 1.45, b => [0, b.min.y, 0]], rkd:["z", -1.9, b => [b.min.x, b.min.y, 0]], rkd2:["z", 1.9, b => [b.min.x, b.max.y, 0]], ptz:["z", 0, () => [0, 0, 0]]};
+const DW_MX_NM = {boom:"arm", "gsw1":"wing", "gsw-1":"wing", rkd:"door", rkd2:"door, second leaf", ptz:"head"};
 
 // The triangles of these meshes, in the axes whose inverse is inv
 function _dwMxPart(L, inv, o){

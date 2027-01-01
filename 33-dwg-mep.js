@@ -736,8 +736,10 @@ function dwMepDc(d){
   const ups = M.list.filter(B => B.it.k === "dc_ups" || B.it.k === "pw_gen" || B.it.k === "pw_tx");
   const floors = zones.filter(z => z.t === "rf").map(z => ({z, F:dwMepFloor(z, d)})).filter(x => x.F);
   const warn = [];
-  if(it_kw > 0 && coolKw > 0 && coolKw < it_kw) warn.push(`Cooling ${_dwmFmt(coolKw, 1)} kW is below the IT load ${_dwmFmt(it_kw, 1)} kW`);
-  if(it_kw > 0 && cool.length > 1 && coolKw - biggest < it_kw) warn.push("No N+1: losing the biggest cooling unit leaves less than the IT load");
+  // v384: what the cooling doors of the racks take off never reaches the units of the room
+  const doorKw = dwRound(racks.reduce((a, r) => a + (typeof rkdKw === "function" ? rkdKw(r.it, r.kw || 0) : 0), 0), 2), room_kw = it_kw - doorKw, less = doorKw > 0 ? `, of which the cooling doors take ${_dwmFmt(doorKw, 1)} kW` : "";
+  if(room_kw > 0.05 && coolKw > 0 && coolKw < room_kw) warn.push(`Cooling ${_dwmFmt(coolKw, 1)} kW is below the IT load ${_dwmFmt(it_kw, 1)} kW${less}`);
+  if(room_kw > 0.05 && cool.length > 1 && coolKw - biggest < room_kw) warn.push("No N+1: losing the biggest cooling unit leaves less than the IT load" + less);
   // v295: a data-centre design is on the drawing only when it has cooling, a UPS,
   // a raised floor, hot/cold aisles or a rack given design kW or PDUs. A plain
   // ELV rack (an NVR rack, say) is not one, so it gets no DC checks or sheet.

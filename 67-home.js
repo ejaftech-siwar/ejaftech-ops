@@ -106,6 +106,10 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:384, L:[
+    {ic:"\u{1F6AA}", t:"Doors of a rack, as they are", d:"Front and rear are chosen each by itself: mesh, glass, solid sheet, a cooling door at the rear, or none, in one leaf or two. For one rack, its whole row or all of them. The 3D view, the sheets and the bill follow.", tab:"Drawings", at:"A drawing, Data Center, or a tap on a rack, Doors"},
+    {ic:"\u{1F4F7}", t:"Which walls have a photo", d:"In the plan from photos every wall of a room shows whether it was photographed. Add the missing ones from there, say that nothing is on a wall, or type its doors and windows. Typed measures alone are still enough.", tab:"Drawings", at:"Drawings, New drawing sheet, Plan from photos of the site"},
+    {ic:"\u{1F4D0}", t:"The sheet and the plan agree", d:"The grid is the drawing area of the sheet that is printed, after every change too. The grey strip beside it is where legend and title block are filled in on the print.", tab:"Drawings", at:"A new drawing"}]},
   {v:383, L:[
     {ic:"\u{1F446}", t:"Every tap answers after typing", d:"A name or a measure is typed, and the next button or field takes the first tap: in the plan from photos, heights, room data, ramps, feeds, the panel of a device and every other window.", tab:"Drawings", at:"Every window with fields"},
     {ic:"\u{1F4D0}", t:"Plan from photos, filled in faster", d:"Tap the name of the room instead of typing it. Width, length and height of each room are typed right over its photos, and the plan asks for what is still missing. Where a photo shows no whole wall, the app says so.", tab:"Drawings", at:"Drawings, New drawing sheet, Plan from photos of the site"}]},

@@ -94,10 +94,10 @@ const _spN = (v, def, lo, hi) => { const n = v === "" || v == null ? NaN : Numbe
 // A room of a kind as it starts
 function spRoom(k, o){
   const K = SP_K[k] ? k : "oth", T = SP_K[K], D = SP_DR[K] || ["single", 1.0], r = {id:_spId("s"), k:K, nm:"", w:null, hc:T.hc, cl:T.cl, rf:T.rf, fr:T.fr || "", dr:[{at:"", w:D[1], st:D[0], ou:/^(dc|pw|bat|gas|gen|tx|mmr)$/.test(K) ? 1 : 0, ac:/^(dc|pw|mmr|noc|sec)$/.test(K) ? 1 : 0}]};
-  if(K === "dc") Object.assign(r, {wy:"r7", rk:1, rw:600, rd:1200, ru:42, kw:5, rows:0, per:0, dir:"", cold:1.2, hot:1.0, cont:"cold", cool:"row", cu:"", n1:1, nc:0, net:1, f1:{s:0, p:""}, f2:{s:1, p:""}, rpp:"pw", gas:"hfc227", gz:"", lit:1, tray:1, cam:1, env:1});
+  if(K === "dc") Object.assign(r, {wy:"r7", rk:1, rw:600, rd:1200, ru:42, drf:"mesh", drr:"mesh", kw:5, rows:0, per:0, dir:"", cold:1.2, hot:1.0, cont:"cold", cool:"row", cu:"", n1:1, nc:0, net:1, f1:{s:0, p:""}, f2:{s:1, p:""}, rpp:"pw", gas:"hfc227", gz:"", lit:1, tray:1, cam:1, env:1});
   if(K === "pw") Object.assign(r, {src:null, ups:0, bat:1, bz:"vc8", tray:1, lit:1, cam:1, gas:""});
   if(K === "bat") Object.assign(r, {bz:"vc8", lit:1});
-  if(K === "mmr") Object.assign(r, {rk:1, rw:800, rd:1000, ru:42, kw:2, rows:1, per:3, dir:"", cold:1.2, hot:0.9, cont:"", cool:"", net:3, f1:{s:0, p:""}, f2:{s:1, p:""}, lit:1, cam:1, gas:""});
+  if(K === "mmr") Object.assign(r, {rk:1, rw:800, rd:1000, ru:42, drf:"mesh", drr:"mesh", kw:2, rows:1, per:3, dir:"", cold:1.2, hot:0.9, cont:"", cool:"", net:3, f1:{s:0, p:""}, f2:{s:1, p:""}, lit:1, cam:1, gas:""});
   if(/^(gen|tx|gas|noc|sec|lob|off|meet|sto|wc|oth)$/.test(K)) r.lit = 1;
   return Object.assign(r, o || {});
 }
@@ -316,7 +316,7 @@ function spFitDc(B, G, S, X){
   const P = S.rk !== 0 ? spRackPlan(G, S) : null; if(S.rk !== 0 && !P) B.miss.push([r.nm, "racks: the room is too small for a row with its aisles"]);
   if(P){
     const kw = _spN(S.kw, 0, 0, 200), pd = spPdu(kw), nets = Math.max(0, Math.round(Number(S.net) || 0)), rows = {}; let k = 0; P.racks.forEach(q => { (rows[q.row] = rows[q.row] || []).push(q); });
-    P.racks.forEach(q => { k++; const L = rows[q.row], j = L.indexOf(q), net = j >= L.length - nets, p = {u:Number(S.ru) || 42, w:Number(S.rw) || 600, d:Number(S.rd) || 1200, eq:[]}; if(kw > 0) p.kw = kw; if(pd){ p.pdua = pd.kw; p.pdub = pd.kw; if(pd.ph) p.ph = "3"; }
+    P.racks.forEach(q => { k++; const L = rows[q.row], j = L.indexOf(q), net = j >= L.length - nets, p = {u:Number(S.ru) || 42, w:Number(S.rw) || 600, d:Number(S.rd) || 1200, eq:[]}; if(!S.mo && (S.drf || S.drr)) rkdTidy(rkdCopy(S, p)); if(kw > 0) p.kw = kw; if(pd){ p.pdua = pd.kw; p.pdub = pd.kw; if(pd.ph) p.ph = "3"; }
       const it = B.add("dc_rack", q.x, q.y, q.a, p, `RK-${B.lv}-${no}${String(k).padStart(2, "0")}`); if(q.a % 180) it.lr = 1; it._row = q.row; if(net){ p.net = 1; } I.racks.push(it); });
     I.racks.forEach(it => { if((it.p || {}).net) return; const n = I.racks.filter(q => q._row === it._row && q.p.net)[0]; if(n){ it.p.up = n.tag; it.p.upc = "cat6a"; } });
     I.racks.filter(q => q.p.net).forEach(it => { it.p.eq = spNetEq(it.p.u, I.racks.filter(q => q._row === it._row && !q.p.net).length); }); if(S.fill) I.racks.forEach(it => { if(!it.p.net) it.p.eq = spFillEq(it.p.u); }); I.racks.forEach(it => { delete it._row; });

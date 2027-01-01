@@ -435,6 +435,8 @@ function _dwrkPlan(rack, eq, S, W, kg, warn, note){
     if(a1 === b0 || b1 === a0) warn.push(`Hot spot: ${_dwrkNm(A)} and ${_dwrkNm(B)} have no fan, give ${_dwrkFmt(A.w)} W and ${_dwrkFmt(B.w)} W, and sit on each other — leave 1 U or a vented panel between`);
   }
   if(W > 5000 && rt !== "box") note.push(`${_dwrkFmt(W / 1000, 1)} kW in one rack: check the room's cooling (hot and cold aisles, containment)`);
+  // v384: a closed front door before equipment that draws its air from the front
+  { const D = typeof rkdOf === "function" ? rkdOf(rack) : null; if(D && D.set && D.r && rt === "floor" && W > 0 && /^(glass|solid)$/.test(D.f.k)) note.push(`${D.f.k === "glass" ? "Glass" : "Solid"} front door: the equipment draws its air through the front. IBM advises against solid doors and doors with much glass for its servers`); if(D && D.r && D.r.k === "cool" && D.r.kw && W > D.r.kw * 1000) note.push(`The cooling door takes off ${D.r.kw} kW of ${_dwrkFmt(W / 1000, 1)} kW: the room has to cool the rest`); }
   // PDU outlets against power cords
   const pdus = eq.filter(q => q.t === "pdu");
   if(pdus.length){

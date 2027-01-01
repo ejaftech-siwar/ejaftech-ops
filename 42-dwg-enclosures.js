@@ -77,6 +77,103 @@ function dwEnSizeText(it){
   const G = dwEnGeo(it);
   return G.T.u19 ? `${G.U} U · ${G.W} × ${Math.round(G.H)} × ${G.D} mm` : `${G.W} × ${Math.round(G.H)} × ${G.D} mm`;
 }
+// ── v384: the doors of a cabinet ────────────────────────────────────────────
+//  p.drf, p.drr   the front and the rear door: mesh, glass, solid, none; at
+//                 the rear also cool, a door with a water coil in it
+//  p.drfs, p.drrs 1: that door is divided in two leaves
+//  p.drd, p.drk   a cooling door: its depth in mm and what it takes off in kW
+//  Nothing chosen (every drawing made before v384): the cabinet is shown with
+//  the doors usual for its type, and nothing is said of them on the sheets.
+const RKD_K = {
+  mesh:{lb:"Mesh", say:"mesh, perforated sheet steel"}, glass:{lb:"Glass", say:"glass in a metal frame"},
+  solid:{lb:"Solid sheet", say:"solid sheet steel"}, none:{lb:"No door", say:"no door"},
+  cool:{lb:"Cooling door", say:"cooling door with a water coil"}
+};
+const RKD_T = {
+  floor:{f:["mesh", "glass", "solid", "none"], r:["mesh", "glass", "solid", "cool", "none"], u:{f:"mesh", r:"mesh"}, two:1},
+  wall:{f:["glass", "mesh", "solid", "none"], r:null, u:{f:"glass"}},
+  out19:{f:["solid", "glass"], r:["solid", "glass"], u:{f:"solid", r:"solid"}, two:1}
+};
+const RKD_COOL_D = 143;      // mm: the depth of IBM's rear door heat exchanger (142.6), where no other is typed
+const RKD_SIDE = {f:["drf", "drfs", "Front door"], r:["drr", "drrs", "Rear door"]};
+// The doors of an item: {f:{k, two, set}, r:… or null, set} — null for an open frame and a box
+function rkdOf(it){
+  const p = (it && it.p) || {}, T = RKD_T[dwEnType(it)]; if(!T) return null;
+  const one = s => { if(!T[s]) return null; const [a, b] = RKD_SIDE[s], set = T[s].includes(p[a]), k = set ? p[a] : T.u[s], o = {k, two:!!(set && T.two && p[b] && k !== "none" && k !== "cool"), set}; if(k === "cool"){ o.d = _dwEnN(p.drd, RKD_COOL_D); o.kw = _dwEnN(p.drk, 0); } return o; };
+  const f = one("f"), r = one("r"); return {f, r, set:!!(f && f.set || r && r.set)};
+}
+function rkdWord(q, short){ return q.k === "none" ? "no door" : short ? RKD_K[q.k].lb.toLowerCase() + (q.two ? " in two leaves" : "") : RKD_K[q.k].say + (q.two ? ", in two leaves" : "") + (q.k === "cool" ? `, ${Math.round(q.d)} mm deep${q.kw ? `, up to ${q.kw} kW` : ""}` : ""); }
+// In one line: "front mesh, rear mesh in two leaves"
+function rkdSay(it){ const D = rkdOf(it); return !D ? "" : D.r ? `front ${rkdWord(D.f, 1)}, rear ${rkdWord(D.r, 1)}` : rkdWord(D.f, 1) + (D.f.k === "none" ? "" : " door"); }
+// Chosen doors that let the air of the room through, in at the front and out at the back
+function rkdThru(it){ const D = rkdOf(it); return !!(D && D.set && D.r && /^(mesh|none)$/.test(D.f.k) && /^(mesh|none|cool)$/.test(D.r.k)); }
+// What a cooling door takes of the heat of this rack, in kW (0 where its capacity is not typed)
+function rkdKw(it, kw){ const D = rkdOf(it); return D && D.r && D.r.k === "cool" && D.r.kw ? Math.min(D.r.kw, Math.max(0, kw)) : 0; }
+// Keeps the fields in order after one was changed: one door chosen, the other is said too, as it is shown
+function rkdTidy(p, f){
+  const it = {p}, T = RKD_T[dwEnType(it)], F = ["drf", "drr", "drfs", "drrs", "drd", "drk"]; if(!T){ F.forEach(k => delete p[k]); return p; }
+  ["f", "r"].forEach(s => { const [a, b] = RKD_SIDE[s]; if(!T[s] || p[a] != null && !T[s].includes(p[a])){ delete p[a]; delete p[b]; } });
+  if(p.drf != null || p.drr != null || p.drfs || p.drrs) ["f", "r"].forEach(s => { if(T[s] && p[RKD_SIDE[s][0]] == null) p[RKD_SIDE[s][0]] = T.u[s]; });
+  ["f", "r"].forEach(s => { const [a, b] = RKD_SIDE[s]; if(p[b] && T.two && p[a] !== "none" && p[a] !== "cool") p[b] = 1; else delete p[b]; });
+  if(p.drr !== "cool"){ delete p.drd; delete p.drk; }
+  if(p.drd != null){ const n = Math.round(Number(p.drd)); if(n >= 40 && n <= 600) p.drd = n; else { delete p.drd; if(f === "drd") toast("Enter a depth between 40 and 600 mm"); } }
+  if(p.drk != null){ const n = Number(p.drk); if(n > 0 && n <= 500) p.drk = dwRound(n, 1); else delete p.drk; }
+  return p;
+}
+// The same doors for another rack of the same kind
+function rkdCopy(a, b){ ["drf", "drr", "drfs", "drrs", "drd", "drk"].forEach(k => { if(a[k] != null) b[k] = a[k]; else delete b[k]; }); return b; }
+// The racks that stand in one row with this one, side to side, also past a cooling unit or a battery cabinet between them
+function rkdRow(d, it){
+  const u = dwUpm(d), t = dwEnType(it); if(!(u > 0) || !RKD_T[t] || t === "wall") return [it];
+  const L = (d.items || []).map(q => { const rk = (dwKind(q.k) || {}).rack; let w, l; if(rk){ if(/^(wall|box)$/.test(dwEnType(q))) return null; const G = dwEnGeo(q); w = G.W / 1000; l = G.D / 1000; } else if(/^(dc_crac|dc_ups|pw_batt)$/.test(q.k)){ const S = dwMdSize(q); if(!S || S.wall) return null; w = S.W / 1000; l = S.D / 1000; } else return null; const a = (Number(q.a) || 0) * Math.PI / 180; return {it:q, rk, w, l, x:q.x / u, y:q.y / u, a, c:Math.cos(a), s:Math.sin(a)}; }).filter(Boolean);
+  const a = L.find(q => q.it === it), got = new Set(); if(!a) return [it]; const go = [a]; got.add(a);
+  while(go.length){ const q = go.pop(); L.forEach(z => { if(got.has(z)) return; const da = Math.cos(z.a - q.a); if(da < 0.999) return; const dx = z.x - q.x, dy = z.y - q.y, f = dx * q.c + dy * q.s, t = -dx * q.s + dy * q.c; if(Math.abs(Math.abs(t) - (q.w + z.w) / 2) < 0.08 && Math.abs(f) < 0.3 + Math.abs(q.l - z.l) / 2){ got.add(z); go.push(z); } }); }
+  return [...got].filter(q => q.rk && dwEnType(q.it) === t).map(q => q.it);
+}
+function rkdLike(d, it){ const t = dwEnType(it); return (d.items || []).filter(q => (dwKind(q.k) || {}).rack && dwEnType(q) === t); }
+// A door drawn small: kind and leaves, for the buttons
+function rkdSVG(k, two, px){
+  const L = [], R = (x, y, w, h, o) => L.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" ${o}/>`), leaf = (x, w, left) => {
+    if(k === "mesh"){ R(x, 3, w, 34, 'rx="1" fill="none" stroke="currentColor" stroke-width="1.6"'); for(let r = 0; r < 9; r++) for(let c = 0; c < Math.floor((w - 3) / 3.2); c++) L.push(`<circle cx="${(x + 3.1 + c * 3.2 + (r % 2 ? 1 : 0)).toFixed(1)}" cy="${(6.6 + r * 3.35).toFixed(1)}" r="1" fill="currentColor"/>`); }
+    else if(k === "glass"){ R(x, 3, w, 34, 'rx="1" fill="#5DA9E0" fill-opacity=".28" stroke="currentColor" stroke-width="1.6"'); L.push(`<path d="M${x + 2.5} ${w > 12 ? 20 : 16} L${x + w * 0.62} 6 M${x + 2.5} ${w > 12 ? 29 : 24} L${x + w - 2.5} ${w > 12 ? 9 : 12}" stroke="currentColor" stroke-width="1.1" opacity=".55"/>`); }
+    else if(k === "solid"){ R(x, 3, w, 34, 'rx="1" fill="currentColor" fill-opacity=".34" stroke="currentColor" stroke-width="1.6"'); }
+    R(left ? x + w - 3 : x + 1.4, 17, 1.6, 7, 'fill="currentColor"');
+  };
+  if(k === "none") R(5, 3, 20, 34, 'rx="1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2.4" opacity=".7"');
+  else if(k === "cool"){ R(4, 3, 22, 34, 'rx="1.5" fill="none" stroke="currentColor" stroke-width="2.4"'); for(let i = 0; i < 6; i++) L.push(`<path d="M8 ${8 + i * 4.9} q1.75 -3 3.5 0 t3.5 0 t3.5 0 t3.5 0" fill="none" stroke="#2E9BB5" stroke-width="1.5"/>`); }
+  else if(two){ leaf(4, 10.6, 1); leaf(15.4, 10.6, 0); } else leaf(5, 20, 1);
+  return `<svg viewBox="0 0 30 40" width="${px}" height="${Math.round(px * 4 / 3)}" aria-hidden="true">${L.join("")}</svg>`;
+}
+// The choice of one door: its kinds, and one or two leaves. set(name of the field, value) is what a tap calls
+function rkdPickHTML(t, s, q, set, ro){
+  const T = RKD_T[t], [a, b, lb] = RKD_SIDE[s], dis = ro ? " disabled" : "", leaf = T.two && q.k !== "none" && q.k !== "cool";
+  return `<div class="rk-dh"><span>${T.r ? lb : "Door"}</span>${leaf ? `<span class="rk-lv" role="group" aria-label="${lb}: leaves">${[["", "One leaf"], ["1", "Two leaves"]].map(v => `<button type="button" class="${q.two === !!v[0] ? "on" : ""}" aria-pressed="${q.two === !!v[0]}" onclick="${set}('${b}','${v[0]}')"${dis}>${v[1]}</button>`).join("")}</span>` : ""}</div>
+    <div class="rk-dr" role="group" aria-label="${T.r ? lb : "Door"}">${T[s].map(k => `<button type="button" class="${q.k === k ? "on" : ""}${q.set ? "" : " us"}" aria-pressed="${q.k === k}" onclick="${set}('${a}','${k}')"${dis}>${rkdSVG(k, leaf && q.two, 27)}<span>${RKD_K[k].lb}</span></button>`).join("")}</div>`;
+}
+// What the chosen doors mean for the air, from the makers' own words (CHANGELOG, v384)
+function rkdNote(it){
+  const D = rkdOf(it); if(!D || !D.r) return ""; if(!D.set) return "No door is chosen yet: it is shown with the usual ones, and its heat is reckoned for a closed cabinet.";
+  if(dwEnType(it) !== "floor") return ""; const F = D.f.k, R = D.r.k, L = [], shut = k => k === "glass" || k === "solid";
+  if(rkdThru(it)) L.push("The air goes in through the front and out at the back, moved by the fans of the equipment, so walls and fans of the cabinet are not checked." + (F === "mesh" && R === "mesh" ? " HPE asks for 64 % open area in both doors for its servers: compare the sheet of the door." : ""));
+  if(shut(F)) L.push(`A ${F === "glass" ? "glass" : "solid"} front door keeps the air of the room out: IBM advises against solid doors and doors with much glass for its servers.`);
+  else if(shut(R)) L.push(`A ${R === "glass" ? "glass" : "solid"} rear door keeps the warm air in: it has to leave through the roof.`);
+  if(R === "cool") L.push("It is hung in place of the rear door and needs chilled water. Depth and kW are on the maker's sheet.");
+  return L.join(" ");
+}
+// The doors in the panel of a rack
+function rkdSecHTML(it){
+  const D = rkdOf(it); if(!D) return ""; const E = _dwE, ro = !E.canEdit, t = dwEnType(it), p = it.p || {}, n = rkdNote(it), row = rkdRow(E.d, it).length, all = rkdLike(E.d, it).length;
+  return `<div class="dw-sh">Doors</div>${rkdPickHTML(t, "f", D.f, "rkdSet", ro)}${D.r ? rkdPickHTML(t, "r", D.r, "rkdSet", ro) : ""}
+    ${D.r && D.r.k === "cool" ? `<div class="dw-grid2">${_dwFld("Cooling door, depth (mm)", _dwEnNum("p.drd", p.drd, String(RKD_COOL_D)))}${_dwFld("It takes off up to (kW)", _dwEnNum("p.drk", p.drk, ""))}</div>` : ""}
+    ${n ? `<div class="dw-note">${n}</div>` : ""}${ro || all < 2 ? "" : `<div class="rk-da">${row > 1 ? `<button type="button" class="btn btn-sm btn-secondary" onclick="rkdTo('row')">Same doors on its row (${row})</button>` : ""}${all > row ? `<button type="button" class="btn btn-sm btn-secondary" onclick="rkdTo('all')">On all ${all} of this type</button>` : ""}</div>`}`;
+}
+window.rkdSet = function(f, v){ dwSetP("p." + f, v === "1" ? 1 : v, 0, 1); };
+window.rkdTo = function(w){
+  const E = _dwE, it = E && E.canEdit && E.sel && E.d.items.find(x => x.id === E.sel.id), D = it && rkdOf(it); if(!D) return; const L = (w === "row" ? rkdRow : rkdLike)(E.d, it);
+  dwEdBegin(); if(!D.set){ it.p.drf = D.f.k; } rkdTidy(it.p); let n = 0; L.forEach(q => { q.p = q.p || {}; const k = JSON.stringify(rkdCopy(q.p, {})); rkdCopy(it.p, q.p); if(JSON.stringify(rkdCopy(q.p, {})) !== k) n++; }); dwEdChanged(); dwEdPanel();
+  toast(n ? `${n} rack${n === 1 ? "" : "s"} changed: ${rkdSay(it)}. Undo takes it back` : `All ${L.length} had these doors already`);
+};
+Object.assign(window, {rkdOf, rkdSay, rkdRow, rkdLike, rkdTidy, rkdThru, rkdKw, rkdSVG});
 // ── Mounting plate of a box ─────────────────────────────────────────────────
 function dwEnPlate(it){
   const G = dwEnGeo(it), p = it.p || {}, pl = Array.isArray(p.pl) ? p.pl : [];
@@ -107,6 +204,7 @@ function dwEnPlTag(it, dv){
 function dwEnHeat(it){
   const G = dwEnGeo(it), p = it.p || {};
   if(G.rt === "open2" || G.rt === "open4") return null;      // v342: an open frame has no walls to hold the heat
+  if(rkdThru(it)) return null;                                // v384: nor do mesh doors in front and behind
   const Qv = G.T.u19 ? (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0)
     : (p.pl || []).reduce((a, q) => a + (q.hw != null && q.hw !== "" ? Number(q.hw) || 0 : (DW_EN_PL[q.t] || DW_EN_PL.other).W), 0);
   if(!G.out && !Qv) return null;
@@ -144,6 +242,7 @@ function dwEnSpecRows(it){
   rows.push(["External size W × H × D", `${G.W} × ${Math.round(G.H)} × ${G.D} mm${G.roof ? ` (+${G.roofH} mm canopy)` : ""}`]);
   if(G.T.u19){ rows.push(["Usable height", `${G.U} U (${Math.round(G.uSpace)} mm)`]); rows.push(["Mounting standard", "19\" EIA-310-E / IEC 60297-3-100"]); }
   else { const P = dwEnPlate(it); rows.push(["Mounting plate", `${Math.round(P.PW)} × ${Math.round(P.PH)} mm, ${P.rails.length} × DIN rail TS35 (IEC 60715)`]); }
+  { const D = rkdOf(it), c = s => s.charAt(0).toUpperCase() + s.slice(1); if(D && D.set){ rows.push([D.r ? "Front door" : "Door", c(rkdWord(D.f))]); if(D.r) rows.push(["Rear door", c(rkdWord(D.r))]); } }      // v384
   const mat = DW_EN_MAT[p.mat];
   if(mat || p.th) rows.push(["Material", [mat ? mat[0] : "", p.th ? p.th + " mm" : ""].filter(Boolean).join(", ")]);
   if(p.ral) rows.push(["Finish", String(p.ral)]);
@@ -174,12 +273,16 @@ function dwEnHeatRows(it){
   rows.push([R.res === "ok" ? "Result: OK" : "Result: NOT ENOUGH", R.msg]);
   return rows;
 }
+// v384: the doors in the words of an order, where they were chosen; a cooling door is an article of its own
+function _rkdBuy(it){ const D = rkdOf(it); if(!D || !D.set) return ""; const w = q => q.k === "cool" ? "none (cooling door)" : rkdWord(q, 1); return D.r ? `, doors: front ${w(D.f).replace("no door", "none")}, rear ${w(D.r).replace("no door", "none")}` : D.f.k === "none" ? ", without a door" : `, ${rkdWord(D.f, 1)} door`; }
+function _rkdCool(it){ const D = rkdOf(it); return D && D.r && D.r.k === "cool" ? [[`Rear door with a water coil for a rack of ${dwEnGeo(it).W} mm, ${dwEnGeo(it).U} U${D.r.kw ? `, up to ${D.r.kw} kW` : ""}`, "", 1]] : []; }
 // Bill of materials of one rack or box: [description, model, qty]
 function dwEnBomRows(it){
   const G = dwEnGeo(it), p = it.p || {}, rows = [];
   const desc = G.T.lb + ", " + (G.T.u19 ? `${G.U} U, ` : "") + `${G.W} × ${Math.round(G.H)} × ${G.D} mm` + (p.ipr ? ", " + p.ipr : "") + (p.ik ? ", " + p.ik : "")
-    + (DW_EN_MAT[p.mat] ? ", " + DW_EN_MAT[p.mat][0].toLowerCase() + (p.th ? " " + p.th + " mm" : "") : "") + (G.roof ? ", with canopy" : "");
-  rows.push([desc, p.model || "", 1]);
+    + (DW_EN_MAT[p.mat] ? ", " + DW_EN_MAT[p.mat][0].toLowerCase() + (p.th ? " " + p.th + " mm" : "") : "") + (G.roof ? ", with canopy" : "")
+    + _rkdBuy(it);
+  rows.push([desc, p.model || "", 1]); _rkdCool(it).forEach(r => rows.push(r));
   if(G.T.u19){
     const m = new Map();
     (p.eq || []).forEach(q => { const k = q.t + "|" + (q.m || "") + "|" + (q.ports || "") + "|" + (q.h || 1), lb = (DW_EQ[q.t] || DW_EQ.other).lb + (q.ports ? ` ${q.ports}-port` : "") + (Number(q.h) > 1 ? ` (${q.h} U)` : "");
@@ -210,7 +313,9 @@ function dwEnBomRows(it){
 function dwEnBoq(it, add){
   const p = it.p || {};
   if(!p.rt){
-    add("rack|" + (p.u || 42) + "|" + (p.w || 600) + "x" + (p.d || 1000), ["", `Rack ${p.u || 42} U, ${p.w || 600} × ${p.d || 1000} mm`, "", DW_SYS.dc.lb, "No.", 1]);
+    const bd = _rkdBuy(it);
+    add("rack|" + (p.u || 42) + "|" + (p.w || 600) + "x" + (p.d || 1000) + bd, ["", `Rack ${p.u || 42} U, ${p.w || 600} × ${p.d || 1000} mm${bd}`, "", DW_SYS.dc.lb, "No.", 1]);
+    _rkdCool(it).forEach(r => add("encp|" + r[0], ["", r[0], r[1], DW_SYS.dc.lb, "No.", r[2]]));
     // v347: units of different heights are different lines (blanking panels of 5, 1 and 3 U were three of 5 U), and
     // the fans and the air conditioner given to the cabinet are bought too
     (p.eq || []).forEach(q => add("eq|" + q.t + "|" + (q.m || "") + "|" + (q.ports || "") + "|" + Math.max(1, Number(q.h) || 1), ["", (DW_EQ[q.t] || DW_EQ.other).lb + (q.ports ? ` ${q.ports}-port` : "") + (Number(q.h) > 1 ? ` (${q.h} U)` : ""), q.m || "", DW_SYS.dc.lb, "No.", 1]));
@@ -224,7 +329,8 @@ function dwEnBoq(it, add){
 }
 // Excel: plate contents (only when a box has a plate).
 function dwEnXlsx(racks, sheet){
-  const rows = [];
+  const rows = [], dr = racks.map(it => [it, rkdOf(it)]).filter(q => q[1] && q[1].set), lv = q => !q || q.k === "none" ? "" : q.two ? 2 : 1, kd = q => q ? RKD_K[q.k].lb : "";
+  if(dr.length) sheet("Rack doors", "Doors of the racks", ["Rack", "Type", "Size", "Front door", "Leaves", "Rear door", "Leaves", "Cooling door (kW)"], dr.map(([it, D]) => [it.tag || "", DW_EN_TYPES[dwEnType(it)].lb, dwEnSizeText(it), kd(D.f), lv(D.f), kd(D.r), lv(D.r), D.r && D.r.kw || ""]));      // v384
   racks.filter(dwEnIsBox).forEach(it => dwEnPlate(it).devs.forEach(dv => rows.push([it.tag || "", dv.row, dwEnPlTag(it, dv), dv.C.lb, dv.q.n || "", dv.q.m || "", Math.round(dv.w), dv.q.hw != null && dv.q.hw !== "" ? Number(dv.q.hw) || 0 : dv.C.W])));
   if(rows.length) sheet("Box plates", "Mounting plates (DIN rail row 1 at the top)", ["Box", "Rail", "Tag", "Device", "Name", "Model", "Width (mm)", "Heat (W)"], rows);
   const H = racks.map(it => { const R = dwEnHeat(it); return R ? [it.tag || "", dwEnSizeText(it), Math.round(R.Qv), R.Qs || "", dwRound(R.A, 2), R.ta, R.tm, R.V || "", R.eff ? Math.round(R.eff) : "", R.res === "ok" ? "OK" : "NOT ENOUGH", R.msg] : null; }).filter(Boolean);
@@ -284,7 +390,7 @@ function dwEnViews(it, d, compact){
   if(compact) return V;
   if(rearV) V.push(rearV);
   if(G.out) V.push({name:"BOTTOM VIEW (gland plate)", bx:0, by:0, w:G.W, h:G.D, dimL:1, dimR:0, back:0, paint:(P, ox, oy, s, f) => _dwEnBottom(P, it, G, ox, oy, s, f)});
-  else V.push({name:"TOP VIEW", bx:0, by:0, w:G.W, h:G.D, dimL:1, dimR:0, back:0, paint:(P, ox, oy, s, f) => _dwEnTop(P, it, G, ox, oy, s, f)});
+  else { const sw = _rkdSwing(it, G); V.push({name:sw ? "TOP VIEW, doors open" : "TOP VIEW", bx:0, by:sw ? sw.f : 0, w:G.W, h:G.D + (sw ? sw.f + sw.r : 0), dimL:1, dimR:0, back:0, sw, paint:(P, ox, oy, s, f) => { _dwEnTop(P, it, G, ox, oy, s, f); if(sw) _rkdTop(P, it, G, ox, oy, s, f); }}); }
   return V;
 }
 function _dwEnFront19(P, it, d, G, ox0, oy0, s, f, side){
@@ -433,6 +539,16 @@ function _dwEnTop(P, it, G, ox0, oy0, s, f){
   }
   P.text("FRONT", X(W / 2), Y(0) + 1 * f, {size:Math.max(1, 1.5 * f), al:"c", color:DW_MUTE});
 }
+// v384: how far the doors reach in front and behind when they stand open at a right angle, in mm; null while none is chosen
+function _rkdSwing(it, G){ const D = rkdOf(it); if(!D || !D.set) return null; const a = q => !q || q.k === "none" ? 0 : q.two ? G.W / 2 : G.W, c = D.r && D.r.k === "cool" ? D.r.d : 0; return a(D.f) || a(D.r) ? {f:a(D.f), r:a(D.r) + c, c} : null; }
+function _rkdTop(P, it, G, ox0, oy0, s, f){
+  const D = rkdOf(it), W = G.W, X = v => ox0 + v * s, Y = v => oy0 + v * s;
+  [[D.f, 0, -1], [D.r, G.D, 1]].forEach(([q, y0, dir]) => {
+    if(!q || q.k === "none") return; if(q.k === "cool"){ _dwEnRect(P, X(0), Y(y0), W * s, q.d * s, {stroke:DW_INK, fill:"#DCEFF4", lw:0.35}); y0 += q.d; P.text("COOLING DOOR", X(W / 2), Y(y0 - q.d / 2), {size:Math.max(0.8, Math.min(1.5 * f, q.d * s * 0.5)), al:"c", va:"m", color:DW_MUTE}); }
+    const leaf = (hx, sg, r) => { const t = 18, arc = []; _dwEnRect(P, X(Math.min(hx, hx + sg * t)), Y(dir < 0 ? y0 - r : y0), t * s, r * s, {stroke:DW_INK, fill:"#FFFFFF", lw:0.25}); for(let i = 0; i <= 12; i++){ const a = i / 12 * Math.PI / 2; arc.push(X(hx + sg * r * Math.sin(a)), Y(y0 + dir * r * Math.cos(a))); } P.style({stroke:DW_MUTE, lw:0.13, dash:[1.2, 0.8]}); P.path([arc], false); P.style({}); };
+    if(q.two){ leaf(0, 1, W / 2); leaf(W, -1, W / 2); } else leaf(dir < 0 ? 0 : W, dir < 0 ? 1 : -1, W);
+  });
+}
 function _dwEnBottom(P, it, G, ox0, oy0, s, f){
   const p = it.p || {}, X = v => ox0 + v * s, Y = v => oy0 + v * s, W = G.W, D = G.D;
   _dwEnRect(P, X(0), Y(0), W * s, D * s, {stroke:DW_INK, fill:"#F4F6F9", lw:0.5});
@@ -471,7 +587,8 @@ function _dwEnDims(P, it, v, k, ox, oy, s, f){
     _dwEnDim(P, ox, by, ox, by + G.H * s, -o1, String(m(G.H)), f);
   } else {
     _dwEnDim(P, ox, oy, ox + G.W * s, oy, -o1, String(G.W), f);
-    _dwEnDim(P, ox, oy, ox, oy + G.D * s, -o1, String(G.D), f);
+    _dwEnDim(P, ox, by, ox, by + G.D * s, -o1, String(G.D), f);
+    if(v.sw){ if(v.sw.f) _dwEnDim(P, ox, oy, ox, by, -o1, String(m(v.sw.f)), f); if(v.sw.r) _dwEnDim(P, ox, by + G.D * s, ox, by + (G.D + v.sw.r) * s, -o1, String(m(v.sw.r)), f); }      // v384: the room its doors take
   }
 }
 // Margins round a view on the sheet (dimensions left, below, right; name below).
@@ -575,7 +692,7 @@ function dwEnPlan(d, chunk, G){
     const cw = R.w / 2, ch = R.h / 2;
     chunk.forEach((it, i) => {
       const cx = R.x + (i % 2) * cw, cy = R.y + (1 - Math.floor(i / 2)) * ch, V = dwEnViews(it, d, true);
-      const spec = dwEnSpecRows(it).filter(r => /^(External size.*|Protection|Mounting|Usable height)$/.test(r[0])).map(r => r[0] + ": " + r[1]);
+      const spec = dwEnSpecRows(it).filter(r => /^(External size.*|Protection|Mounting|Usable height|(Front |Rear )?[Dd]oor)$/.test(r[0])).map(r => r[0] + ": " + r[1]);
       const lh = 3 * f, top = cy + ch - 2 * f;
       P.style({stroke:"#D5DCE4", lw:0.1}); P.path([[cx + 1, cy + 1, cx + cw - 1, cy + 1, cx + cw - 1, cy + ch - 1, cx + 1, cy + ch - 1]], true);
       P.text(dwFitText(`${it.tag || "Rack"} — ${DW_EN_TYPES[dwEnType(it)].lb}`, cw - 6 * f, 2.8 * f, true), cx + 3 * f, top - 3 * f, {size:2.8 * f, bold:true, color:DW_NAVY});
@@ -636,6 +753,7 @@ function dwEnRackSecHTML(it){
       ${_dwFld("Inside max (°C)", _dwEnNum("p.tmax", p.tmax, rt === "box" ? "60" : "45"))}</div>
     <div class="dw-tgs">${_dwChkF("p.roof", p.roof, "Rain canopy")}${_dwChkF("p.thermo", p.thermo, "Thermostat")}${_dwChkF("p.filter", p.filter, "Filter louvre")}${_dwChkF("p.heater", p.heater, "Heater")}${_dwChkF("p.sun", p.sun !== false, "In the sun")}</div>`);
   }
+  if(RKD_T[rt]) parts.push(rkdSecHTML(it));      // v384
   // v342: the heat check of an indoor cabinet said "no fan is fitted" with no place to enter one
   if(rt === "floor" || rt === "wall"){
     parts.push(`<div class="dw-sh">Cooling</div>
@@ -675,6 +793,7 @@ function dwEnOnSet(f, obj, val){
     if(!T.out){ ["ipr", "ik", "roof", "fans", "fanm3", "thermo", "filter", "heater", "gl", "gls", "lock", "tamb", "tmax", "sun", "ac", "pole"].forEach(k => delete p[k]); if(val !== "wall") delete p.mount; }
     toast(O ? "Size and outdoor details set to the usual ones for this type — change them below" : "Size set to the usual one for this type — change it below");
   }
+  if(f === "p.rt" || /^p\.dr/.test(f)) rkdTidy(p, f.slice(2));      // v384
   if(f === "p.esize"){
     const m = String(val || "").split("x").map(Number); delete p.esize;
     if(m.length === 2 && m.every(v => v > 0)){ p.w = m[0]; p.d = m[1]; delete p.hmm; }
