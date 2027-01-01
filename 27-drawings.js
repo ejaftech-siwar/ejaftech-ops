@@ -2135,6 +2135,7 @@ window.dwNewOpen = function(){
   dwSheet(`${dwSheetHead("New drawing", "One sheet: a floor, an area or an outdoor site")}
   <div class="dw-body">
     <button type="button" class="tp-go" onclick="dwNewToTpl()"><i aria-hidden="true">\u{1F3E2}</i><span><b>Ready-made plan or building</b><em>Data centre, hospital, factory, offices, telecom, bank… from its length and width, one floor or many</em></span><u aria-hidden="true">›</u></button>
+    <button type="button" class="tp-go" onclick="svNew0()"><i aria-hidden="true">\u{1F4F7}</i><span><b>Plan from photos of the site</b><em>Photograph the rooms, label each photo, type the measures you have: the plan is worked out from them</em></span><u aria-hidden="true">›</u></button>
     <label class="dw-lbl">Kind of drawing</label>
     <select id="dwNKind" onchange="dwNewKind(this.value)"><option value="">Plan — a floor, an area or an outdoor site</option><option value="rk">Racks & boxes only — detail sheets, no plan</option><option value="po">Poles only — pole detail sheets, no plan</option></select>
     <label class="dw-lbl">Title <i>*</i></label>

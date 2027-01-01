@@ -1074,14 +1074,14 @@ function dwArchPropsHTML(obj){
     ${win ? "" : `<div class="dw-sec"><div class="dw-sh">Access control</div>${it ? `<div class="dw-asset"><div><b>${_dwEsc(it.tag || "")}</b> · door set<div class="dw-note">${_dwEsc(Object.entries(dwDoorBom(it)).map(([k, v]) => DW_KINDS[k].lb + (v > 1 ? " ×" + v : "")).join(", "))}</div></div>
         <div class="dw-asset-b"><button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsOpen()">Open</button>${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsRemove()">Remove</button>` : ""}</div></div>`
         : ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsMake()">🔒 Make it access-controlled</button><div class="dw-note">Adds a door set on this door — reader, lock, exit button and door contact — that moves with it.</div>` : `<div class="dw-note">Not access-controlled.</div>`}</div>`}
-    ${ed ? `<div class="dw-acts">${del}</div>` : ""}</div>`;
+    ${ed ? `<div class="dw-acts">${svPanelHTML(d, obj)}${del}</div>` : ""}</div>`;
   }
   if(t === "room"){
     const i = dwRoomInfo(d).get(obj.id) || {}, ok = !!i.face && !i.dup, rr = dwRoomRows(d).find(x => x.r.id === obj.id) || {};
     return `<div class="dw-ph"><span class="dw-wsw room" style="--c:${obj.c || "#FFFFFF"}"></span><div class="dw-pht"><input class="dw-tag" value="${_dwEsc(obj.nm || "")}" ${ed ? `onchange="dwASet('nm',this.value)"` : "disabled"} aria-label="Room name"><span>${_dwEsc(obj.no || "")}${ok ? " · " + dwFmtM(i.area) + " m²" : ""}</span></div>${close}</div>
     <div class="dw-pb">${!ok ? `<div class="dw-warn">${i.dup ? "Two room tags are in one space — delete one or move it into its own room." : i.wall ? "The tag is inside a wall — drag it into the room." : "This space is not closed: close the walls, or draw a room separator across the gap."}</div>` : ""}
     <div class="dw-sec">${_dwAChips("nm", obj.nm, DW_ROOM_NAMES.map(n => [n, n]))}
-      <div class="dw-grid2" style="margin-top:8px">${_dwFld("Number", _dwAInp("no", obj.no))}${_dwFld("Ceiling height (m)", _dwAInp("h", obj.h, "number", `placeholder="3.00"`))}</div>
+      <div class="dw-grid2" style="margin-top:8px">${_dwFld("Number", _dwAInp("no", obj.no))}${hgPanelHTML(d, obj, ed)}</div>
       <div class="dw-sh" style="margin-top:10px">Colour on the plan</div>${_dwAChips("c", obj.c || "", [["", "None", "#FFFFFF"]].concat(DW_ROOM_COLS.map((c, k) => [c, String(k + 1), c])))}</div>
     ${ok ? `<div class="dw-sec"><div class="dw-kv"><div><span>Area</span><b>${dwFmtM(i.area)} m²</b></div><div><span>Perimeter</span><b>${dwFmtM(i.perim)} m</b></div><div><span>Doors</span><b>${rr.doors || 0}</b></div><div><span>Devices</span><b>${rr.devN || 0}</b></div></div>${rr.dev ? `<div class="dw-note">${_dwEsc(rr.dev)}</div>` : ""}</div>` : ""}
     ${ed ? `<div class="dw-acts">${del}</div>` : ""}</div>`;
@@ -1304,6 +1304,7 @@ window.dwArchMore = async function(){
   const v = await uiChoose("Build — more tools", [
     typeof dwWlCan === "function" && dwWlCan(E) ? {v:"wl", label:"🧱 Walls from the AutoCAD plan — read them, check them, see them in 3D"} : null,
     typeof dwDvCan === "function" && dwDvCan(E) ? {v:"dv", label:"📷 Devices from the AutoCAD plan — its cameras, readers and more become Girêk's"} : null,      // v350
+    typeof svOpen === "function" && E.canEdit ? {v:"svy", label:"📷 Plan from photos of the site — rooms, walls and doors from labelled photos and measures"} : null,      // v382
     {v:"grid", label:"⊕ Structural grid line"},
     {v:"gridgen", label:"⊞ Generate a structural grid…"},
     {v:"sep", label:"┅ Room separator (closes a room without a wall)"},
@@ -1314,6 +1315,7 @@ window.dwArchMore = async function(){
     {v:"layers", label:"▤ Layers & view"}].filter(Boolean), {title:dwTitleOf(d)});
   if(!v || !_dwE) return;
   if(v === "grid") dwSetMode("grid");
+  else if(v === "svy") svOpen();
   else if(v === "gridgen") dwGridGenOpen();
   else if(v === "wl") dwWlOpen();
   else if(v === "dv") dwDvOpen();

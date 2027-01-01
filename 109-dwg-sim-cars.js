@@ -30,7 +30,7 @@ function vhOn(P, x, y){ let b = null; for(let i = 1; i < P.p.length; i++){ const
 // The same, and straight on beyond its ends: so the middle of a car comes to the very end of its line
 function vhAtX(P, s){ const n = P.p.length; if(n < 2 || (s >= 0 && s <= P.len)) return vhAt(P, s); const a = s < 0 ? P.p[1] : P.p[n - 2], b = s < 0 ? P.p[0] : P.p[n - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = s < 0 ? -s : s - P.len; return [b[0] + (b[0] - a[0]) / l * e, b[1] + (b[1] - a[1]) / l * e]; }
 // How far one can go from a point in a direction before a wall
-function vhReach(S, x, y, a, m){ const B = S.walk.B, c = Math.cos(a), s = Math.sin(a); if(!B || !B.G) return m; let d = 0; while(d < m && dwWkFree(B, x + c * (d + 0.5), y + s * (d + 0.5), 0.8)) d += 0.5; return Math.min(m, d); }
+function vhReach(S, x, y, a, m){ const B = dsW(S).B, c = Math.cos(a), s = Math.sin(a); if(!B || !B.G) return m; let d = 0; while(d < m && dwWkFree(B, x + c * (d + 0.5), y + s * (d + 0.5), 0.8)) d += 0.5; return Math.min(m, d); }
 
 // ── A car ───────────────────────────────────────────────────────────────────
 function vhNew(S, kd, P, o){
@@ -56,7 +56,7 @@ function vhOff(S, c){ const V = vhM(S), i = V.L.indexOf(c); if(i >= 0) V.L.splic
 function vhIn(c, x, y, g){ if(c.D && c.D.cg === "art") return vhBoxes(c).some(b => { const co = Math.cos(b[2]), si = Math.sin(b[2]), dx = x - b[0], dy = y - b[1]; return Math.abs(dx * co + dy * si) < b[3] + g && Math.abs(-dx * si + dy * co) < b[4] + g; }); const K = VH_K[c.kd], co = Math.cos(c.a), si = Math.sin(c.a), dx = x - c.x, dy = y - c.y; return Math.abs(dx * co + dy * si) < K[0] / 2 + g && Math.abs(-dx * si + dy * co) < K[1] / 2 + g; }
 // How far it may go: to the line where it waits, to the car or the person before it
 function _vhFree(S, c, L){
-  const K = VH_K[c.kd], W = S.walk, fr = c.s + K[0] / 2, need = Math.min(24, c.v * c.v / (2 * VH_A) + 3.4); let d = c.hold == null ? 99 : c.hold - c.s, by = 0; const me = W.k === c.f && vhFoot(S); for(let q = 0.3; q <= need && q - 1 < d; q += 0.4){
+  const K = VH_K[c.kd], W = dsW(S), fr = c.s + K[0] / 2, need = Math.min(24, c.v * c.v / (2 * VH_A) + 3.4); let d = c.hold == null ? 99 : c.hold - c.s, by = 0; const me = W.k === c.f && vhFoot(S); for(let q = 0.3; q <= need && q - 1 < d; q += 0.4){
     const p = vhAt(c.P, fr + q); let hit = 0; if(me && Math.hypot(p[0] - W.x, p[1] - W.y) < K[1] / 2 + 0.45) hit = -1; else for(const o of L) if(o !== c && !(o.by === c.id && c.id < o.id && o.wt > 3) && vhIn(o, p[0], p[1], 0.75)){ hit = o.id; break; } if(hit){ d = Math.min(d, q - (hit < 0 ? 1.3 : 1)); by = hit; break; }
   } c.by = by; return d;
 }
@@ -69,7 +69,7 @@ function _vhG(S, c){
 }
 function _vhPut(S, c){ if(!c.g) return; vcRigPut(S, c.g, c); }
 function vhGo(S){
-  const M = S.sm, V = vhM(S); if(V.raf || !S.R || !S.scene || S.headless || document.hidden || !V.L.some(c => c.f === M.f.k && !c.pk)) return; let t0 = 0; const f = t => { V.raf = 0; if(!_dsLive(S, M) || M.vh !== V || document.hidden) return; const dt = t0 ? Math.min(0.2, (t - t0) / 1000) : 0.016; t0 = t; vhStep(S, dt); let mv = false; V.L.forEach(c => { const on = c.f === M.f.k; if(c.g){ c.g.g.visible = on && !c.rig; if(on) _vhPut(S, c); } if(on && c.v > 0.02) mv = true; }); if(mv && !S.walk.raf) _dw3Need(); if(V.L.some(c => c.f === M.f.k && !c.pk)) V.raf = requestAnimationFrame(f); else { S.R.shadowMap.needsUpdate = true; _dw3Need(); } }; V.raf = requestAnimationFrame(f);
+  const M = S.sm, V = vhM(S); if(V.raf || !S.R || !S.scene || S.headless || document.hidden || !V.L.some(c => c.f === M.f.k && !c.pk)) return; let t0 = 0; const f = t => { V.raf = 0; if(!_dsLive(S, M) || M.vh !== V || document.hidden) return; const dt = t0 ? Math.min(0.2, (t - t0) / 1000) : 0.016; t0 = t; vhStep(S, dt); let mv = false; V.L.forEach(c => { const on = c.f === M.f.k; if(c.g){ c.g.g.visible = on && !c.rig; if(on) _vhPut(S, c); } if(on && c.v > 0.02) mv = true; }); if(mv && !dsW(S).raf) _dw3Need(); if(V.L.some(c => c.f === M.f.k && !c.pk)) V.raf = requestAnimationFrame(f); else { S.R.shadowMap.needsUpdate = true; _dw3Need(); } }; V.raf = requestAnimationFrame(f);
 }
 function vhSeen(S){ return vhM(S).L.filter(c => c.f === S.sm.f.k && c.v > 0.1); }
 // Is somebody walking there, and not at the wheel of a vehicle (119)?
@@ -78,7 +78,7 @@ const vhFoot = S => !(S.sm && S.sm.dr);
 function vhKeep(S){ const V = S.sm.vh; return V ? V.L.filter(c => c.g && c.f === S.sm.f.k).map(c => [c.g.i, Math.round(c.x * 50) / 50, Math.round(c.y * 50) / 50, Math.round(c.a * 100) / 100, Math.round((c.ta || 0) * 100) / 100, Math.round((c.z || 0) * 50) / 50]) : []; }
 function vhPast(S, L){ const V = S.sm.vh; if(!V) return () => {}; V.pool.forEach(p => { let q = (L || []).find(e => e[0] === p.i); if(!q){ const c = V.L.find(o => o.g === p && o.at0); if(c) q = [0].concat(c.at0); } p.g.visible = !!q; if(q) vcRigPut(S, p, {x:q[1], y:q[2], a:q[3], ta:q[4] || 0, v:0, z:q[5]}); }); const rig = S.sm.dr && S.sm.dr.rig; if(rig) rig.g.visible = false; return () => { V.pool.forEach(p => { p.g.visible = false; }); if(rig) rig.g.visible = true; V.L.forEach(c => { if(c.g && c.f === S.sm.f.k){ c.g.g.visible = !c.rig; _vhPut(S, c); } }); }; }
 // A walker does not go through a car
-const _vhMove0 = dwWkMove; dwWkMove = window.dwWkMove = function(B, x, y, dx, dy, r){ const q = _vhMove0(B, x, y, dx, dy, r), S = _dw3, V = S && S.walk && S.walk.B === B && S.sm && S.sm.vh; if(!V || !V.L.length) return q; for(const c of V.L){ if(c.f !== S.walk.k || !vhIn(c, q[0], q[1], 0.25) || vhIn(c, x, y, 0.2)) continue; return [x, y]; } return q; };
+const _vhMove0 = dwWkMove; dwWkMove = window.dwWkMove = function(B, x, y, dx, dy, r){ const q = _vhMove0(B, x, y, dx, dy, r), S = _dw3, V = S && dsW(S) && dsW(S).B === B && S.sm && S.sm.vh; if(!V || !V.L.length) return q; for(const c of V.L){ if(c.f !== dsW(S).k || !vhIn(c, q[0], q[1], 0.25) || vhIn(c, x, y, 0.2)) continue; return [x, y]; } return q; };
 
 // ════ ROADS ═════════════════════════════════════════════════════════════════
 function _rdM(S){ const M = S.sm; return M.rd || (M.rd = {on:false, n:4, t:0}); }
@@ -109,7 +109,7 @@ function rdCar(S, l, kd){ const w = rdWay(S, l); if(!w) return null; kd = kd || 
 function rdGone(S, c){ const G = S.sm.f.rd; if(G) G.J.forEach(j => j.use.delete(c.id)); vhOff(S, c); }
 const _rdZeb = (z, x, y) => { const t = z.R.in(x, y), c = Math.cos(z.a), e = Math.sin(z.a), dx = t[0] - z.x, dy = t[1] - z.y; return Math.abs(dx * c + dy * e) < z.hw + 0.5 && Math.abs(-dx * e + dy * c) < z.hl + 1; };
 function rdCtl(S, c, dt){
-  const K = VH_K[c.kd], fr = c.s + K[0] / 2, re = c.s - K[0] / 2, W = S.walk, V = vhM(S), brk = c.v * c.v / (2 * VH_A) + 1; let h = null; const set = s => { if(h == null || s < h) h = s; }, sp = vrHold(S, c, dt || 0); if(sp != null) set(sp);
+  const K = VH_K[c.kd], fr = c.s + K[0] / 2, re = c.s - K[0] / 2, W = dsW(S), V = vhM(S), brk = c.v * c.v / (2 * VH_A) + 1; let h = null; const set = s => { if(h == null || s < h) h = s; }, sp = vrHold(S, c, dt || 0); if(sp != null) set(sp);
   c.zb.forEach(q => { if(fr > q.a - 0.3 || q.a - fr > 30) return; if(q.a - fr > brk - 1.5 && W.k === c.f && vhFoot(S) && _rdZeb(q.z, W.x, W.y)){ set(q.a - 1 - K[0] / 2); if(!c.zs){ c.zs = 1; dsSay(S, "A car stops for you at the crossing", "ok"); } } }); c.way.forEach(w => {
     const l = w.l, j = l.j; if(!j) return; if(re > w.s0 + l.cr[1]){ j.use.delete(c.id); return; } if(j.use.has(c.id) || w.s0 + l.st - fr > 16 || fr > w.s0 + l.cr[0]) return; const line = w.s0 + l.st, side = !l.main; let ok = ![...j.use.values()].some(u => rdCross(l, u)); if(ok) V.L.forEach(o => { if(!ok || o === c || !o.way || o.f !== c.f || j.use.has(o.id)) return; const p = o.way.find(e => e.l.j === j && o.s < e.s0 + e.l.cr[0]); if(!p) return; const m = p.l, d = p.s0 + m.st - o.s; if(!rdCross(l, m)) return; const first = side !== !m.main ? !m.main ? false : true : l.way === "l" && m.way !== "l" ? true : m.way === "l" && l.way !== "l" ? false : side && m.main === l.main ? o.id < c.id && o.wt > 0.3 : o.id < c.id; if(first && d < (o.v > 1 ? 24 : 7)) ok = false; }); if(side && !(c.st0 || {})[w.s0]){ if(c.v < 0.25 && line - fr < 1.4) (c.st0 = c.st0 || {})[w.s0] = 1; else ok = false; } if(ok) j.use.set(c.id, l); else set(line - 0.4 - K[0] / 2);
   }); c.hold = h != null && h < c.s ? c.s : h;
@@ -154,7 +154,7 @@ function pkPn(S, P){
 const GT_V = 0.35;      // m/s of a sliding leaf
 function _gtM(S){ const M = S.sm; return M.gt || (M.gt = new Map()); }
 function gtInit(S, F){
-  F.gt = new Map(); const I = F.d.items || [], B = S.walk.B; I.filter(it => it.k === "site_gate" && (it.p || {}).sz !== "sym").forEach(it => {
+  F.gt = new Map(); const I = F.d.items || [], B = dsW(S).B; I.filter(it => it.k === "site_gate" && (it.p || {}).sz !== "sym").forEach(it => {
     const Z = dwMdSize(it), R = _vhFr(F, it), gt = (Z.o || {}).gt || "slide", s = _faGet(_gtM(S), it.id, () => ({q:0, to:0, mv:0, cl:0, dl:5, auto:true, hold:false, soft:false, obs:0, lim:true, pw:true, f:{}, sil:"", lamp:0, n:0})), G = {it, id:it.id, key:"I:" + it.id, nm:dyNm(it), n:F.W && F.W.N["I:" + it.id] || null, gt, R, W:Z.W / 1000, H:Z.H / 1000, s, lp:[], seg:null, T:gt === "slide" ? Z.W / 1000 / GT_V : gt === "swing" ? 11 : 1.2}; F.gt.set(it.id, G);
     I.filter(q => q.k === "dt_loop").forEach(q => { const c = dyXY(F, q), l = R.in(c[0], c[1]); if(Math.abs(l[0]) < 8 && Math.abs(l[1]) < G.W / 2 + 1.2 && !(Math.abs(l[0]) > 3 && I.some(n => { if(n.k !== "dt_lane") return false; const e = _vhFr(F, n).in(c[0], c[1]), D = dwDtLane(n); return Math.abs(e[0]) < D.len / 2 && Math.abs(e[1]) < D.wd / 2; }))) G.lp.push({it:q, x:l[0], k:l[0] < -2.4 ? "exit" : "rev"}); }); _gtPose(S, F, G); _gtShut(S, G);
   });
@@ -164,12 +164,12 @@ function gtInit(S, F){
 function vhSeg(B, s, on){ for(let i = Math.floor(Math.min(s[0], s[2]) - 0.5); i <= Math.floor(Math.max(s[0], s[2]) + 0.5); i++) for(let j = Math.floor(Math.min(s[1], s[3]) - 0.5); j <= Math.floor(Math.max(s[1], s[3]) + 0.5); j++){ const k = i + "," + j, L = B.G.get(k); if(on){ if(!L) B.G.set(k, [s]); else if(!L.includes(s)) L.push(s); } else if(L){ const q = L.indexOf(s); if(q >= 0) L.splice(q, 1); } } }
 function _gtPose(S, F, G){ const q = G.s.q; (F.mv.get(G.id) || []).forEach(t => { if(/^gsl/.test(t.k)) dsPart(t, q * G.W); else if(/^gsw/.test(t.k)) dsPart(t, _dvEase(q) * 1.55); }); }
 // What the shut part of the leaf keeps the walker from
-function _gtShut(S, G){ const B = S.walk.B; if(!B || !B.G) return; const q = G.s.q, w = G.W / 2, a = G.gt === "slide" ? Math.min(w, -w + Math.round(q * 8) / 8 * G.W) : q > 0.4 ? w : -w, k = a >= w - 0.05 ? "" : a.toFixed(2); if(G.sk === k) return; G.sk = k; if(G.seg) vhSeg(B, G.seg, false); G.seg = null; if(k){ const p = G.R.at(0, a), r = G.R.at(0, w); G.seg = [p[0], p[1], r[0], r[1]]; vhSeg(B, G.seg, true); } }
+function _gtShut(S, G){ const B = dsW(S).B; if(!B || !B.G) return; const q = G.s.q, w = G.W / 2, a = G.gt === "slide" ? Math.min(w, -w + Math.round(q * 8) / 8 * G.W) : q > 0.4 ? w : -w, k = a >= w - 0.05 ? "" : a.toFixed(2); if(G.sk === k) return; G.sk = k; if(G.seg) vhSeg(B, G.seg, false); G.seg = null; if(k){ const p = G.R.at(0, a), r = G.R.at(0, w); G.seg = [p[0], p[1], r[0], r[1]]; vhSeg(B, G.seg, true); } }
 const gtDead = (S, G) => G.n ? _dsDead(S.sm.f.R && S.sm.f.R.st[G.n.id]) : !!G.s.f.mains;
 const _gtSay = (S, G, t, c, q) => _elSay(S, G.key, G.nm, t, c, q);
 const _gtCars = S => { const L = vhM(S).L.filter(c => c.f === S.sm.f.k), c = S.sm.cc && S.sm.cc.car; return c ? L.concat([{x:c.wx, y:c.wy, a:c.wa, kd:"car"}]) : L; };
 // Something in the way of a beam: a person or a car. where: "gap" the opening, "run" where the sliding leaf goes
-function gtBeam(S, G, where){ const w = G.W / 2, W = S.walk, y0 = where === "gap" ? -w : w, y1 = where === "gap" ? w : w * 3, p = G.R.in(W.x, W.y); if(W.k === S.sm.f.k && vhFoot(S) && Math.abs(p[0]) < 0.45 && p[1] > y0 && p[1] < y1) return "a person"; for(const c of _gtCars(S)) for(let y = y0 + 0.2; y < y1; y += 0.5){ const q = G.R.at(0, y); if(vhIn(c, q[0], q[1], 0.15)) return "a vehicle"; } return ""; }
+function gtBeam(S, G, where){ const w = G.W / 2, W = dsW(S), y0 = where === "gap" ? -w : w, y1 = where === "gap" ? w : w * 3, p = G.R.in(W.x, W.y); if(W.k === S.sm.f.k && vhFoot(S) && Math.abs(p[0]) < 0.45 && p[1] > y0 && p[1] < y1) return "a person"; for(const c of _gtCars(S)) for(let y = y0 + 0.2; y < y1; y += 0.5){ const q = G.R.at(0, y); if(vhIn(c, q[0], q[1], 0.15)) return "a vehicle"; } return ""; }
 // A loop in the ground: true while a vehicle stands on it. Its wire broken: it reports one (fail-safe)
 function gtLoop(S, G, k){ return G.lp.some(l => { if(l.k !== k) return false; if(G.s.f.loop) return k === "rev"; const c = dyXY(S.sm.f, l.it); return _gtCars(S).some(q => vhIn(q, c[0], c[1], 0.5)); }); }
 function gtGo(S, G, open, why, hand){
@@ -192,7 +192,7 @@ function gtTick(S, dt){
     if(!G.raf) gtStep(S, G, dt); if(!s.mv && s.q === 1 && s.cl && !dead && !s.hold && !s.soft){ if(gtBeam(S, G, "gap") || s.f.beam || (G.gt !== "ped" && gtLoop(S, G, "rev"))) s.cl = Math.max(s.cl, G.gt === "ped" ? 1.5 : s.dl); else if((s.cl -= dt) <= 0){ s.cl = 0; gtGo(S, G, false, G.gt === "ped" ? "its closer pulls it shut" : "the way is clear"); } }
    });
 }
-function gtRun(S){ const M = S.sm; if(M.gtr || !S.R || !S.scene || S.headless) return; let t0 = 0, n = 0; const f = t => { M.gtr = 0; const F = M.f; if(!_dsLive(S, M) || !F.gt) return; const dt = t0 ? Math.min(0.2, (t - t0) / 1000) : 0.016; t0 = t; let on = false; F.gt.forEach(G => { if(G.s.mv){ G.raf = 1; gtStep(S, G, dt); if(G.s.mv) on = true; else G.raf = 0; } else G.raf = 0; }); if(!(++n % 6) || !on) S.R.shadowMap.needsUpdate = true; if(!S.walk.raf) _dw3Need(); if(on) M.gtr = requestAnimationFrame(f); }; M.gtr = requestAnimationFrame(f); }
+function gtRun(S){ const M = S.sm; if(M.gtr || !S.R || !S.scene || S.headless) return; let t0 = 0, n = 0; const f = t => { M.gtr = 0; const F = M.f; if(!_dsLive(S, M) || !F.gt) return; const dt = t0 ? Math.min(0.2, (t - t0) / 1000) : 0.016; t0 = t; let on = false; F.gt.forEach(G => { if(G.s.mv){ G.raf = 1; gtStep(S, G, dt); if(G.s.mv) on = true; else G.raf = 0; } else G.raf = 0; }); if(!(++n % 6) || !on) S.R.shadowMap.needsUpdate = true; if(!dsW(S).raf) _dw3Need(); if(on) M.gtr = requestAnimationFrame(f); }; M.gtr = requestAnimationFrame(f); }
 // A car that wants through: with a remote, or without one
 function gtCar(S, G, k){
   const o = G.R.at(0, 0), a = G.R.a, far = d => vhReach(S, ...G.R.at(d * 2, 0), d > 0 ? a : a + Math.PI, 14) + 2, x0 = k === "out" ? -far(-1) : far(1), x1 = k === "out" ? far(1) : -far(-1); if(Math.abs(x0) < 6.5) return dsSay(S, `${G.nm}: there is no room for a car on this side`, "warn"); const s = x0 > 0 ? -1 : 1, P = vhPath([G.R.at(x0, 0), o, G.R.at(Math.abs(x1) < 6 ? s * 6 : x1, 0)]), at = Math.abs(x0), c = vhNew(S, k === "van" ? "van" : "car", P, {s:VH_K.car[0] / 2, vm:3.4, own:"gt"}); if(!c) return dsSay(S, "The way is taken by another car, try again in a moment", "warn"); c.gate = G; c.k = k;

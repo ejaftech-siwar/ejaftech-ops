@@ -23,8 +23,8 @@ const _dsAt0 = dwRlAt; dwRlAt = window.dwRlAt = function(it, f){
 };
 const _dsFl0 = _dwB3Floor; _dwB3Floor = function(F, k, o){ return _dsFl0(F, k, _dsRec ? Object.assign({}, o, {sim:1}) : o); };
 const _dsBuild0 = _dw3Build; _dw3Build = function(){
-  const S = _dw3; if(!S || S.headless || !S.R || !S.walk || !dwRlOk()) return _dsBuild0(); const rec = _dsRec = []; S.smT = null;
-  try{ _dsBuild0(); } finally { _dsRec = null; } S.smT = S.bl ? null : rec.filter(t => t.root === S.root); if(S.sm && S.walk.B) dsFloor(S);
+  const S = _dw3; if(!S || S.headless || !S.R || !dsW(S) || !dwRlOk()) return _dsBuild0(); const rec = _dsRec = []; S.smT = null;
+  try{ _dsBuild0(); } finally { _dsRec = null; } S.smT = S.bl ? null : rec.filter(t => t.root === S.root); if(S.sm && dsW(S).B) dsFloor(S);
 };
 
 // ── Moving points inside a joined part ──────────────────────────────────────
@@ -62,9 +62,9 @@ function dsPart(t, q){
 
 // ── A floor: its doors, their card readers, its lights and its power ────────
 function dsFloor(S){
-  const M = S.sm, W = S.walk, d = _dwWkFloor(S), X = _dwWkXf(S, d), u = S.bl ? 1 : dwUpm(d) || 1, old = M.F.get(W.k), F = {k:W.k, d, doors:new Map(), sets:new Map(), led:[], glow:new Map(), mv:new Map(), parts:[]}; F.off = [0, 0, 0]; F.X = X;
+  const M = S.sm, W = dsW(S), d = _dwWkFloor(S), X = _dwWkXf(S, d), u = S.bl ? 1 : dwUpm(d) || 1, old = M.F.get(W.k), F = {k:W.k, d, doors:new Map(), sets:new Map(), led:[], glow:new Map(), mv:new Map(), parts:[]}; F.off = [0, 0, 0]; F.X = X;
   F.B = W.B; if(old && old.B === W.B) old.doors.forEach(D => { const q = D.q; D.q = 1; _dsBlock(S, D); D.q = q; });      // built again on the same floor: the old doors leave the way
-  let T = S.smT || []; if(S.bl){ const i = (S.pkF || []).findIndex(q => q.k === W.k), g = S.root.children.filter(q => q.isGroup)[i]; T = i >= 0 && S.pkF[i].M.sm || []; if(g) F.off = [g.position.x, g.position.y, g.position.z]; } F.T = T;
+  let T = S.smT || []; if(S.bl){ const i = (S.pkF || []).findIndex(q => q.k === W.k), g = S.root.children.filter(q => q.isGroup)[i]; T = i >= 0 && S.pkF[i].M.sm || []; if(g) F.off = [g.position.x, g.position.y, g.position.z]; if(W.out && g) W.z = g.position.z; } F.T = T;
   const by = new Map(); T.forEach(t => { if(t.o){ if(!by.has(t.o)) by.set(t.o, []); by.get(t.o).push(t); } else if(t.t === "glow"){ if(!F.glow.has(t.it)) F.glow.set(t.it, []); F.glow.get(t.it).push(t); } else if(t.t === "mv"){ if(!F.mv.has(t.it)) F.mv.set(t.it, []); F.mv.get(t.it).push(t); } });
   const A = dwArchModel(d), P = (r, s) => { const p = _dwaPt(r, s, (r.L - r.R) / 2); return [X.X(p[0]), X.Y(p[1])]; };
   A.O.forEach(oi => { const o = oi.o; if(o.k === "win" || o.st === "open") return; const a = P(oi.r, oi.s0), b = P(oi.r, oi.s1), L = by.get(o.id) || []; F.doors.set(o.id, {id:o.id, o, a, b, x:(a[0] + b[0]) / 2, y:(a[1] + b[1]) / 2, ht:Number(o.ht) > 0 ? Number(o.ht) : 2.1, st:o.st || "single", L, seg:[a[0], a[1], b[0], b[1]], x1:[], nm:String(o.tag || o.nm || ""), start:L.some(t => t.t !== "slide" && (t.t === "roll" ? dwDoorOpenAng(o, d) > 20 : t.a0 > 0.35)) ? 1 : 0}); });
@@ -78,29 +78,29 @@ function dsFloor(S){
   (d.items || []).filter(it => it.k === "acs_mantrap").forEach(it => { const o = dwMtOpts(it), a = F.sets.get(o.da), b = F.sets.get(o.db); if(a && b && a !== b){ a.mt = {it, D:b}; b.mt = {it, D:a}; } });
   try{ F.W = dwWfModel(d); }catch(e){ console.warn("sim", e); F.W = null; } M.F.set(W.k, F); M.f = F; dsInit(S, F); dsLeds(S, F); F.doors.forEach(D => { _dsPose(D); D.shut = null; _dsBlock(S, D); }); dsRun(S); return F;
 }
-function _dsDoorNm(F, D){ const f = s => { if(!D.seg) return ""; const n = [-(D.b[1] - D.a[1]), D.b[0] - D.a[0]], l = Math.hypot(n[0], n[1]) || 1, X = F.X, x = D.x + n[0] / l * 0.5 * s, y = D.y + n[1] / l * 0.5 * s, r = _dw3.walk.R.find(q => { const P = []; for(let i = 0; i < q.poly.length; i += 2) P.push(X.X(q.poly[i]), X.Y(q.poly[i + 1])); return _dwkIn(x, y, P); }); return r ? r.name : ""; }, a = f(1), b = f(-1); return a && b && a !== b ? `Door ${a} / ${b}` : a || b ? `Door of ${a || b}` : "Door"; }
+function _dsDoorNm(F, D){ const f = s => { if(!D.seg) return ""; const n = [-(D.b[1] - D.a[1]), D.b[0] - D.a[0]], l = Math.hypot(n[0], n[1]) || 1, X = F.X, x = D.x + n[0] / l * 0.5 * s, y = D.y + n[1] / l * 0.5 * s, r = dsW(_dw3).R.find(q => { const P = []; for(let i = 0; i < q.poly.length; i += 2) P.push(X.X(q.poly[i]), X.Y(q.poly[i + 1])); return _dwkIn(x, y, P); }); return r ? r.name : ""; }, a = f(1), b = f(-1); return a && b && a !== b ? `Door ${a} / ${b}` : a || b ? `Door of ${a || b}` : "Door"; }
 function _dsPose(D){ D.L.forEach(t => dsLeaf(t, D.q)); }
 // A closed door stands in the walker's way like a wall
 function _dsBlock(S, D){
-  const on = !!(D.seg && D.L.length && D.q < 0.5); if(D.shut === on) return; D.shut = on; const G = S.walk.B.G, s = D.seg; if(!s) return;
+  const on = !!(D.seg && D.L.length && D.q < 0.5); if(D.shut === on) return; D.shut = on; const G = dsW(S).B.G, s = D.seg; if(!s) return;
   for(let i = Math.floor(Math.min(s[0], s[2]) - 0.5); i <= Math.floor(Math.max(s[0], s[2]) + 0.5); i++) for(let j = Math.floor(Math.min(s[1], s[3]) - 0.5); j <= Math.floor(Math.max(s[1], s[3]) + 0.5); j++){ const k = i + "," + j; let L = G.get(k); if(on){ if(!L) G.set(k, L = []); if(!L.includes(s)) L.push(s); } else if(L){ const q = L.indexOf(s); if(q >= 0) L.splice(q, 1); } }
 }
 
 // ── Time: doors and parts that move, and what happens by itself ─────────────
-function _dsLive(S, M){ return _dw3 === S && S.walk && S.sm === M; }
+function _dsLive(S, M){ return _dw3 === S && dsW(S) && S.sm === M; }
 function dsGo(S){
   const M = S.sm; if(!M || M.raf) return; let t0 = 0, n = 0; const f = t => {
     M.raf = 0; if(!_dsLive(S, M)) return; const dt = t0 ? Math.min(0.1, (t - t0) / 1000) : 0.016; t0 = t; let on = false, end = false;
     M.f.doors.forEach(D => { if(D.q === D.to) return; if(D.to < D.q && _dsIn(S, D)){ on = true; return; } const v = dt / (D.st === "roller" ? 3 : D.to > D.q ? 0.7 : 1.1); D.q = D.to > D.q ? Math.min(D.to, D.q + v) : Math.max(D.to, D.q - v); const e = D.q; D.L.forEach(q => dsLeaf(q, e * e * (3 - 2 * e))); _dsBlock(S, D); if(D.q === D.to){ end = true; if(!D.q){ const al = D.al; D.t1 = D.unl = 0; D.al = false; dsNote(S, D, `closed${dsLocked(S, D) ? " and locked" : ""}${al ? ", the alarm of the open door is over" : ""}`); _dsBeep(S, "clack"); dsCardUp(S); } } else on = true; });
     M.an = M.an.filter(a => { a.q = Math.min(1, a.q + dt / a.T); a.f(a.q); if(a.q < 1) return (on = true); end = true; a.ok(true); return false; });
-    if(end || !(++n % 6)) S.R.shadowMap.needsUpdate = true; if(!S.walk.raf) _dw3Need(); dsPaint(S); if(on) M.raf = requestAnimationFrame(f); else _dvRest(S);
+    if(end || !(++n % 6)) S.R.shadowMap.needsUpdate = true; if(!dsW(S).raf) _dw3Need(); dsPaint(S); if(on) M.raf = requestAnimationFrame(f); else _dvRest(S);
   }; M.raf = requestAnimationFrame(f);
 }
-function _dsIn(S, D){ const W = S.walk; if(!D.seg) return false; const q = _dwWkSegD(W.x, W.y, D.seg); return Math.hypot(q[0], q[1]) < 0.42; }
+function _dsIn(S, D){ const W = dsW(S); if(!D.seg) return false; const q = _dwWkSegD(W.x, W.y, D.seg); return Math.hypot(q[0], q[1]) < 0.42; }
 function dsAnim(S, T, f){ const M = S.sm; return new Promise(ok => { M.an.push({q:0, T:_dvCalm() ? 0.05 : T, f, ok}); dsGo(S); }); }
 function dsWait(S, ms){ const M = S.sm, r = M.gen; return new Promise(ok => setTimeout(() => ok(_dsLive(S, M) && M.gen === r), ms)); }
 function dsTick(S){
-  const M = S.sm, W = S.walk, now = Date.now(); if(!M || !M.f || !W) return;
+  const M = S.sm, W = dsW(S), now = Date.now(); if(!M || !M.f || !W) return;
   M.f.doors.forEach(D => {
     if(!D.acs) return; if(D.unl && now >= D.unl && D.to === 0){ D.unl = 0; dsNote(S, D, "not opened in time, locked again"); _dsBeep(S, "clack"); dsCardUp(S); }
     if(!D.L.length || D.to < 1 || D.q < 1) return; if(!D.t1) D.t1 = now; const far = Math.hypot(W.x - D.x, W.y - D.y) > 1, held = now - D.t1, free = D.rel && D.rel !== "power", c = dsCtl(S, D);
@@ -136,19 +136,19 @@ function dsBreak(S, D){ if(D.rel === "glass"){ D.rel = ""; dsNote(S, D, "break g
 function dsForce(S, D){ if(!D.L.length || D.to > 0) return; const lk = dsLocked(S, D); if(lk){ if(D.f.dc) dsNote(S, D, "opened by force, but its contact is broken and nobody is told", "warn"); else { D.forced = true; dsNote(S, D, "forced open, alarm", "bad"); } } _dsBeep(S, "clack"); dsMove(S, D, 1); }
 function dsDoor(S, D){
   if(D.to > 0){ D.hold = false; return dsMove(S, D, 0); }
-  if(dsLocked(S, D)){ D.no = Date.now() + 1200; dsSay(S, `${D.nm}: locked. Use a card at the reader${D.set && dwDoorOpts(D.set).rex !== false || D.x1.some(i => i.k === "acs_rex") ? " or the exit button" : ""}`, "warn"); _dsBeep(S, "clack"); dsPaint(S); const it = D.set || D.x1[0], p = it && dvOf(S, it.id, S.walk.k); if(p) dvCard(it.id, p.k); return; }
+  if(dsLocked(S, D)){ D.no = Date.now() + 1200; dsSay(S, `${D.nm}: locked. Use a card at the reader${D.set && dwDoorOpts(D.set).rex !== false || D.x1.some(i => i.k === "acs_rex") ? " or the exit button" : ""}`, "warn"); _dsBeep(S, "clack"); dsPaint(S); const it = D.set || D.x1[0], p = it && dvOf(S, it.id, dsW(S).k); if(p) dvCard(it.id, p.k); return; }
   dsMove(S, D, 1); if(D.acs) dsNote(S, D, "opened"); else dsSay(S, `${D.nm}: opened`);
 }
 // Walking against a closed door that is not locked pushes it open
-function dsPush(S){ const W = S.walk, k = n => W.key.has(n) ? 1 : 0, f = k("f") - k("b") + (W.jy || 0); if(Math.abs(f) < 0.2) return; const c = Math.cos(W.a) * Math.sign(f), s = Math.sin(W.a) * Math.sign(f); S.sm.f.doors.forEach(D => { if(!D.shut || D.to > 0) return; const q = _dwWkSegD(W.x, W.y, D.seg), x = q[0], y = q[1], l = Math.hypot(x, y); if(l < 0.5 && (D.x - W.x) * c + (D.y - W.y) * s > 0 && !dsLocked(S, D)) dsDoor(S, D); }); }
+function dsPush(S){ const W = dsW(S), k = n => W.key.has(n) ? 1 : 0, f = k("f") - k("b") + (W.jy || 0); if(Math.abs(f) < 0.2) return; const c = Math.cos(W.a) * Math.sign(f), s = Math.sin(W.a) * Math.sign(f); S.sm.f.doors.forEach(D => { if(!D.shut || D.to > 0) return; const q = _dwWkSegD(W.x, W.y, D.seg), x = q[0], y = q[1], l = Math.hypot(x, y); if(l < 0.5 && (D.x - W.x) * c + (D.y - W.y) * s > 0 && !dsLocked(S, D)) dsDoor(S, D); }); }
 // Walking by itself (a tour, or to a touched place), the walker opens the doors on the way
 function dsAhead(S){
-  const M = S.sm, W = S.walk, F = M && M.f; if(!F) return; const L = [...F.doors.values()].filter(D => D.shut && D.to < 1 && Math.hypot(D.x - W.x, D.y - W.y) < 2.6); if(!L.length) return; const P = [[W.x, W.y]];
+  const M = S.sm, W = dsW(S), F = M && M.f; if(!F) return; const L = [...F.doors.values()].filter(D => D.shut && D.to < 1 && Math.hypot(D.x - W.x, D.y - W.y) < 2.6); if(!L.length) return; const P = [[W.x, W.y]];
   if(W.tour && W.F) for(let i = 1; i < 8; i++){ const q = dwWkAt(W.F, W.ft + i * 0.25); P.push([q.x, q.y]); } else if(W.go){ const s = _dvEase(Math.min(1, W.go.t / W.go.T)) * W.go.len; for(let i = 1; i < 8; i++) P.push(_dvAlong(W.go, Math.min(W.go.len, s + i * 0.3))); } else return;
   L.forEach(D => { for(let i = 1; i < P.length; i++) if(_dsCross(P[i - 1], P[i], D.a, D.b)){ if(!W.tour && dsLocked(S, D) && !dsCard(S, D, dsCtl(S, D).apb ? "rex" : "ok")){ W.go = null; return; } return dsMove(S, D, 1); } });
 }
 function _dsCross(p, q, a, b){ const s = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]); return s(p, q, a) * s(p, q, b) <= 0 && s(a, b, p) * s(a, b, q) <= 0 && Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-6; }
-const _dsStep0 = _dwWkStep; _dwWkStep = function(S, dt){ if(S.sm && S.sm.f){ if(S.walk.tour || S.walk.go) dsAhead(S); else dsPush(S); } return _dsStep0(S, dt); };
+const _dsStep0 = _dwWkStep; _dwWkStep = function(S, dt){ if(S.sm && S.sm.f){ if(dsW(S).tour || dsW(S).go) dsAhead(S); else dsPush(S); } return _dsStep0(S, dt); };
 function _dsParts(S, it, re){ return (S.sm.f.mv.get(it.id) || []).filter(t => re.test(t.k)); }
 async function dsPass(S, it, ok){      // turnstile
   const M = S.sm, nm = it.tag || "Turnstile"; if(M.busy.has(it.id)) return; if(_dsDead(dsSt(S, it))) return dsSay(S, `${nm}: no power`, "warn"); if(!ok){ _dsBeep(S, "no"); return dsSay(S, `${nm}: card refused, the way stays shut`, "bad"); }
@@ -192,8 +192,8 @@ function _dsCol(S, l, now){
 }
 const _dsRgb = {};
 function dsPaint(S){
-  const M = S.sm, F = M && M.f, W = S.walk, I = M && M.I; if(!I || !F) return; const now = Date.now(), c = Math.cos(W.a), s = Math.sin(W.a); let any = false, see = false;
-  F.led.forEach((l, i) => { const x = l.x - W.x, y = l.y - W.y, near = x * x + y * y < DS_NEAR * DS_NEAR; if(l.r === "pt" && l.c && !near && l.v === M.ver) return; const h = _dsCol(S, l, now); l.v = M.ver; if(h === l.c) return; l.c = h; const C = _dsRgb[h] || (_dsRgb[h] = S.lite ? new THREE.Color(h) : new THREE.Color(h).convertSRGBToLinear()); I.setColorAt(i, C); any = true; if(near && x * c + y * s > -0.3) see = true; }); if(any){ I.instanceColor.needsUpdate = true; if(see && !W.raf && !M.raf) _dw3Need(); }
+  const M = S.sm, F = M && M.f, W = dsW(S), I = M && M.I; if(!I || !F) return; const now = Date.now(), c = Math.cos(W.a), s = Math.sin(W.a), e = W.out && S.cam ? S.cam.position : null; let any = false, see = false;
+  F.led.forEach((l, i) => { const x = l.x - (e ? e.x : W.x), y = l.y - (e ? e.y : W.y), z = e ? l.z - e.z : 0, near = x * x + y * y + z * z < DS_NEAR * DS_NEAR; if(l.r === "pt" && l.c && !near && l.v === M.ver) return; const h = _dsCol(S, l, now); l.v = M.ver; if(h === l.c) return; l.c = h; const C = _dsRgb[h] || (_dsRgb[h] = S.lite ? new THREE.Color(h) : new THREE.Color(h).convertSRGBToLinear()); I.setColorAt(i, C); any = true; if(near && (e || x * c + y * s > -0.3)) see = true; }); if(any){ I.instanceColor.needsUpdate = true; if(see && !W.raf && !M.raf) _dw3Need(); }
 }
 
 // ── The way of a cable to its switch ────────────────────────────────────────
@@ -211,9 +211,9 @@ function dsCabLit(S, seg, col){
 // The loop, or the line, of the fire alarm panel on which a device is (134)
 function _dsLoop(S, it){ return /^fa_/.test(it.k) && it.k !== "fa_panel" && typeof dwFlModel === "function" ? dwFlModel(S.sm.f.d).L.find(g => g.D.includes(it.id) || g.sp.some(q => q.b === it.id)) || null : null; }
 function dsTrace(S, it){
-  const M = S.sm, F = M.f, d = F.d, X = F.X, T = THREE, id = "I:" + it.id; _dvWipe(S, "sim"); if(M.trace === id){ M.trace = ""; dsSay(S, ""); dsCardUp(S); return; } M.trace = id; const seg = [], z0 = S.walk.z, up = z0 + Math.min(2.7, (S.walk.room && S.walk.room.top || 3) - 0.15), L = _dsCabs(S, it), B = S.bl ? S.bl.F : [d], v = (x, y, z) => new T.Vector3(x, y, z);
+  const M = S.sm, F = M.f, d = F.d, X = F.X, T = THREE, id = "I:" + it.id; _dvWipe(S, "sim"); if(M.trace === id){ M.trace = ""; dsSay(S, ""); dsCardUp(S); return; } M.trace = id; const seg = [], z0 = dsW(S).z, up = z0 + Math.min(2.7, (dsW(S).room && dsW(S).room.top || 3) - 0.15), L = _dsCabs(S, it), B = S.bl ? S.bl.F : [d], v = (x, y, z) => new T.Vector3(x, y, z);
   let way = null; try{ way = dwCwLay(d); }catch(e){} const G = _dsLoop(S, it); (G ? L : L.slice(0, 6)).forEach(({c, f, g}) => { const on = (e, q) => q && typeof dwCkPath === "function" && dwCkPath(S, e, B.indexOf(q)) || [], Q = on(c.id, f).concat(on(c.id + "~" + f.id, g)); if(Q.length) return dsCabSeg(Q, seg);      // v375: on the cable itself, along the ceiling and down the wall
-    if(f !== d) return; const w = way && way.get(c), P = w ? w.P.flat() : c.pts, n = P.length; for(let i = 0; i + 3 < n; i += 2) seg.push(v(X.X(P[i]), X.Y(P[i + 1]), up), v(X.X(P[i + 2]), X.Y(P[i + 3]), up)); [[c.from, 0], [c.to, n - 2]].forEach(([e, i]) => { const q = e && dvOf(S, e, S.walk.k), a = v(X.X(P[i]), X.Y(P[i + 1]), up); seg.push(a, q ? v(q.b.x, q.b.y, Math.min(up, q.b.z + (q.h.z > 0.6 ? q.h.z : 0))) : v(a.x, a.y, z0 + 0.3)); }); });
+    if(f !== d) return; const w = way && way.get(c), P = w ? w.P.flat() : c.pts, n = P.length; for(let i = 0; i + 3 < n; i += 2) seg.push(v(X.X(P[i]), X.Y(P[i + 1]), up), v(X.X(P[i + 2]), X.Y(P[i + 3]), up)); [[c.from, 0], [c.to, n - 2]].forEach(([e, i]) => { const q = e && dvOf(S, e, dsW(S).k), a = v(X.X(P[i]), X.Y(P[i + 1]), up); seg.push(a, q ? v(q.b.x, q.b.y, Math.min(up, q.b.z + (q.h.z > 0.6 ? q.h.z : 0))) : v(a.x, a.y, z0 + 0.3)); }); });
   if(seg.length) dsCabLit(S, seg, 0x00B7FF); let q = null; try{ q = dwRkDevSw(F.W.M, it); }catch(e){} const nm = it.tag || dwKind(it.k).lb, l = L[0], o = l && [[l.c.from, l.f], [l.c.to, l.f], [l.c.xf && l.c.xf.it, l.g]].map(([e, f]) => e && f && !(f === d && e === it.id) ? {i:(f.items || []).find(x => x.id === e), f} : null).find(q => q && q.i);
   if(!seg.length && !(q && q.name)) M.trace = ""; dsSay(S, G ? `${nm} is on ${G.n ? "" : "a "}${G.closed ? "loop" : "line"}${G.n ? " " + G.n : ""}${dwFlAdr(it, d) ? `, address ${dwFlAdr(it, d)}` : ""}. ${G.D.length} device${G.D.length === 1 ? "" : "s"} on it, ${G.pn ? `from ${G.pn.it.tag || "the panel"}${G.closed ? " and back" : ""}` : "no panel at its end"}` : q && q.name ? `${nm} is on ${q.name}${q.port !== "" ? `, port ${q.port}. Its light flashes white` : ""}${seg.length ? "" : ". Its cable is not drawn"}` : o ? `${nm}: the cable goes to ${o.i.tag || dwKind(o.i.k).lb}${o.f === d ? "" : ` on ${o.f.bld && o.f.bld.lb || "another floor"}`}. No switch port is set in the drawing` : seg.length ? `${nm}: its cable is shown` : `${nm}: no cable and no switch port are drawn`, q && q.name || seg.length ? "ok" : "warn"); dsCardUp(S); _dw3Need();
 }
@@ -228,7 +228,7 @@ function dsWhy(S, D){
   if(D.to) return [D.hold ? "Open: you hold it open. Touch \"Let it close\" to end that" : "Open. It closes and locks by itself behind you", DS_C.warn]; return dsLocked(S, D) ? ["Closed and locked. A good card or the exit button opens it", DS_C.bad] : [`Not locked for ${left > 0 ? `${left} more second${left === 1 ? "" : "s"}` : "a moment"}: go through now`, DS_C.ok];
 }
 function dsActs(S, p){
-  const M = S.sm, F = M.f, it = p.it, k = it.k, K = dwKind(k), D = F.sets.get(it.id), B = [], L = [], pn = dsPnOf(S, "I:" + it.id), n = _dsNode(F, it.id), st = dsSt(S, it), b = (t, a, x, on) => B.push([t, a, x == null ? "" : x, on]), hd = t => B.push([t, "#", ""]); if(p.k !== S.walk.k) return null;
+  const M = S.sm, F = M.f, it = p.it, k = it.k, K = dwKind(k), D = F.sets.get(it.id), B = [], L = [], pn = dsPnOf(S, "I:" + it.id), n = _dsNode(F, it.id), st = dsSt(S, it), b = (t, a, x, on) => B.push([t, a, x == null ? "" : x, on]), hd = t => B.push([t, "#", ""]); if(p.k !== dsW(S).k) return null;
   if(pn){ const al = pn().al; if(st && k !== "dc_epo") L.push([(DS_ST[st] || DS_ST.ok)[0], (DS_ST[st] || DS_ST.ok)[1]]); al.slice(0, 3).forEach(a => L.push([a[0], a[1] === "bad" ? DS_C.bad : DS_C.warn])); return {B:[["Open its panel", "panel", "I:" + it.id, 1], ...(n && k !== "dc_epo" ? [[M.trace === "I:" + it.id ? "Hide its cable" : "Show its cable", "trace", ""]] : [])], L}; }
   if(st && !/^acs_(rex|bg|dc|lock)$/.test(k) && !(D && st === "unk")){ const q = DS_ST[st] || DS_ST.ok, w = F.R.why[n.id]; L.push([q[0] + (w ? ` \u00B7 ${w}` : ""), q[1]]); }
   if(D){
@@ -244,12 +244,12 @@ function dsActs(S, p){
   return B.length || L.length ? {B, L} : null;
 }
 function dsCardUp(S){
-  const V = dvS(S), c = V.card, el = document.getElementById("dvCard"), p = c && el && S.sm && S.walk && dvOf(S, c.id, c.k); if(!p) return; let x = null; try{ x = dsActs(S, p); }catch(e){ console.warn("sim card", e); } let h = el.querySelector(".v3-sim"); if(!x){ if(h) h.remove(); return; } if(!h){ h = document.createElement("div"); h.className = "v3-sim"; const at = el.querySelector("#dvEyeBox"); el.insertBefore(h, at || null); }
+  const V = dvS(S), c = V.card, el = document.getElementById("dvCard"), p = c && el && S.sm && dsW(S) && dvOf(S, c.id, c.k); if(!p) return; let x = null; try{ x = dsActs(S, p); }catch(e){ console.warn("sim card", e); } let h = el.querySelector(".v3-sim"); if(!x){ if(h) h.remove(); return; } if(!h){ h = document.createElement("div"); h.className = "v3-sim"; const at = el.querySelector("#dvEyeBox"); el.insertBefore(h, at || null); }
   const y = h.scrollTop; h.innerHTML = `<b class="v3-sh">Simulation</b>${x.L.map(([t, c, u]) => `<div class="v3-sl">${c ? `<i style="background:${c}"></i>` : ""}<span>${_dwEsc(t)}</span></div>${u ? `<div class="v3-su">${u.map(q => `<button type="button" onclick="dsDo('unit',${jsArg(q[1])})"><i style="background:${q[2]}"></i>${_dwEsc(q[0])}</button>`).join("")}</div>` : ""}`).join("")}<div class="dwx-btns">${x.B.map(q => q[1] === "#" ? `<span class="v3-gh">${_dwEsc(q[0])}</span>` : `<button type="button" class="btn btn-sm ${q[3] ? "btn-primary" : "btn-secondary"}" onclick="dsDo(${jsArg(q[1])},${jsArg(String(q[2]))})">${_dwEsc(q[0])}</button>`).join("")}</div>`; h.scrollTop = y;
 }
-const _dsCard0 = window.dvCard; window.dvCard = function(id, k){ _dsCard0(id, k); const S = _dw3; if(S && S.sm && S.walk) dsCardUp(S); }; dvCard = window.dvCard;
+const _dsCard0 = window.dvCard; window.dvCard = function(id, k){ _dsCard0(id, k); const S = _dw3; if(S && S.sm && dsW(S)) dsCardUp(S); }; dvCard = window.dvCard;
 window.dsDo = function(act, x){
-  const S = _dw3, M = S && S.sm; if(!M || !M.f || !S.walk || S.walk.mr) return; const F = M.f, c = dvS(S).card, it = c && (F.d.items || []).find(q => q.id === c.id), D = it && F.sets.get(it.id), on = x === "1"; M.ver++;
+  const S = _dw3, M = S && S.sm; if(!M || !M.f || !dsW(S) || dsW(S).mr) return; const F = M.f, c = dvS(S).card, it = c && (F.d.items || []).find(q => q.id === c.id), D = it && F.sets.get(it.id), on = x === "1"; M.ver++;
   if(act === "reset") dsReset(S); else if(act === "city") dsCity(S); else if(act === "dead") dsEmpty(S); else if(act === "panel"){ dsPnOpen(x); return; } else if(act === "snd"){ M.snd = !M.snd; _dw3Bar(); } else if(act === "doors") F.doors.forEach(q => { if(!q.acs || !dsLocked(S, q)) dsMove(S, q, on ? 1 : 0); });
   else if(act === "unit"){ if(dsPnOf(S, x)) return dsPnOpen(x); const n = F.W && F.W.N[x]; if(n) dsFail(S, x, n.name); } else if(act === "fail"){ const n = F.W && F.W.N[x]; if(n) dsFail(S, x, n.name); }
   else if(!it) return; else if(act === "card" && D) dsCard(S, D, x); else if(act === "rex" && D) dsCard(S, D, "rex"); else if(act === "force" && D) dsForce(S, D); else if(act === "rkd") dsRkDoor(S, it); else if(act === "bg" && D) dsBreak(S, D); else if(act === "door" && D) dsDoor(S, D); else if(act === "hold" && D) dsHold(S, D);
@@ -258,7 +258,7 @@ window.dsDo = function(act, x){
   dsPaint(S); dsCardUp(S);
 };
 function dsReset(S){
-  const M = S.sm, W = S.walk; M.gen++; M.ver++; M.an = []; ["fail", "cut", "epo", "busy", "up", "brk", "pd", "boot", "pw", "u", "x", "ac"].forEach(k => M[k].clear()); dsLog(S, "*", "Everything put back to normal", "ok"); M.city = M.dead = false; M.trace = ""; _dvWipe(S, "sim");
+  const M = S.sm, W = dsW(S); M.gen++; M.ver++; M.an = []; ["fail", "cut", "epo", "busy", "up", "brk", "pd", "boot", "pw", "u", "x", "ac"].forEach(k => M[k].clear()); dsLog(S, "*", "Everything put back to normal", "ok"); M.city = M.dead = false; M.trace = ""; _dvWipe(S, "sim");
   M.F.forEach((F, k) => { F.mv.forEach(L => L.forEach(t => dsPart(t, 0))); F.doors.forEach(D => { Object.assign(D, {rel:"", hold:false, al:false, forced:false, f:{}, unl:0, no:0, yes:0, t1:0, q:D.acs ? 0 : D.start}); D.to = D.q; _dsPose(D); if(k === W.k) _dsBlock(S, D); }); }); dsRun(S); S.R.shadowMap.needsUpdate = true; dsSay(S, "Everything is back to normal", "ok"); _dw3Bar(); _dw3Need();
 }
 
@@ -277,8 +277,8 @@ function _dsRayDoor(S, D, R){
   const f = S.sm.f.off; D.L.forEach(t => { if(t.t === "leaf"){ const a = t.A(dsOpenAng(t) * D.q), x = t.x + f[0], y = t.y + f[1]; quad([x, y], [x + Math.cos(a) * t.len, y + Math.sin(a) * t.len], 0, D.ht); } else if(t.t === "roll") quad(D.a, D.b, (D.ht - 0.35) * D.q, D.ht + 0.3); else { quad(D.q < 0.5 ? D.a : [D.x, D.y], D.b, 0, D.ht); if(D.q >= 0.5){ quad([D.a[0] + (D.b[0] - D.a[0]) * 0.4, D.a[1] + (D.b[1] - D.a[1]) * 0.4], D.b, 0, D.ht); } } }); return best;
 }
 const _dsTap0 = dvTap; dvTap = window.dvTap = function(S, x, y){
-  const M = S.sm, W = S.walk, V = dvS(S); if(!M || !M.f || !W || V.ms || V.show || W.mr || W.tour) return _dsTap0(S, x, y); const R = dvRay(S, x, y), h = dvHit(S, x, y, R), far = (h ? h.d : Infinity) + 0.12, F = M.f, z = F.off[2], tan = _dvTan(S.cam.fov) * 2 / Math.max(1, S.cv.clientHeight) * 18, q = new THREE.Vector3(); let P = null, pd = Infinity, D = null, dd = far;
-  F.parts.forEach(p => { q.set(p.x, p.y, p.z + z); const t = q.distanceTo(R.ray.origin); if(t > far + 0.1 || t > 12) return; const e = R.ray.distanceToPoint(q), r = Math.max(0.09, Math.min(0.3, tan * t)); if(e < r && e < pd){ pd = e; P = p; } }); if(!P) F.doors.forEach(o => { const t = _dsRayDoor(S, o, R); if(t < dd && t < 14){ dd = t; D = o; } });
+  const M = S.sm, W = dsW(S), V = dvS(S); if(!M || !M.f || !W || V.ms || V.show || W.mr || W.tour) return _dsTap0(S, x, y); const R = dvRay(S, x, y), h = dvHit(S, x, y, R), far = (h ? h.d : Infinity) + 0.12, F = M.f, z = F.off[2], tan = _dvTan(S.cam.fov) * 2 / Math.max(1, S.cv.clientHeight) * 18, q = new THREE.Vector3(); let P = null, pd = Infinity, D = null, dd = far;
+  F.parts.forEach(p => { q.set(p.x, p.y, p.z + z); const t = q.distanceTo(R.ray.origin); if(t > far + 0.1 || (t > 12 && !W.out)) return; const e = R.ray.distanceToPoint(q), r = Math.max(0.09, Math.min(W.out ? 1.2 : 0.3, tan * t)); if(e < r && e < pd){ pd = e; P = p; } }); if(!P) F.doors.forEach(o => { const t = _dsRayDoor(S, o, R); if(t < dd && (t < 14 || W.out)){ dd = t; D = o; } });
   const now = Date.now(); if((P || D) && M.tap && now - M.tap < 350) return; if(P){ M.tap = now; M.ver++; if(P.D && P.k === "acs_rex"){ dsCard(S, P.D, "rex"); return; } if(P.k === "acs_bg" && P.D){ dsBreak(S, P.D); return; } if(dvOf(S, P.it.id, W.k)) return dvCard(P.it.id, W.k); }
   if(D){ const p = dvPickAt(S, x, y, h); if(!p || p.it.k === "acs_door" || p.b.distanceTo(R.ray.origin) > dd){ M.tap = now; M.ver++; return dsDoor(S, D); } } return _dsTap0(S, x, y);
 };
@@ -289,10 +289,10 @@ const _dsEnter0 = _dwWkEnter; _dwWkEnter = function(S, place){
   try{ dsFloor(S); }catch(e){ console.warn("sim", e); M.f = null; } if(!M.iv) M.iv = setInterval(() => { if(_dsLive(S, M)) dsTick(S); else clearInterval(M.iv); }, 250);
 };
 const _dsOn0 = window.dwWalkOn; dwWalkOn = window.dwWalkOn = function(){
-  _dsOn0(); const S = _dw3, el = document.getElementById("dwWk"); if(!S || !S.sm || !S.walk || !el || el.querySelector(".v3-si")) return; const b = document.createElement("div"); b.className = "v3-si"; b.innerHTML = `<span class="v3-sb">Simulation, not connected to real systems</span><span class="v3-ev" id="dsEv" role="status" aria-live="polite"></span>`; el.appendChild(b); const F = S.sm.f, n = F ? [...F.doors.values()].filter(D => D.acs).length : 0; dsSay(S, n ? `Touch a door, a card reader or a rack to try it. ${n} door${n === 1 ? " has" : "s have"} access control` : "Touch a door or a device to try it");
+  _dsOn0(); const S = _dw3, el = document.getElementById("dwWk"); if(!S || !S.sm || !dsW(S) || !el || el.querySelector(".v3-si")) return; const b = document.createElement("div"); b.className = "v3-si"; b.innerHTML = `<span class="v3-sb">Simulation, not connected to real systems</span><span class="v3-ev" id="dsEv" role="status" aria-live="polite"></span>`; el.appendChild(b); const F = S.sm.f, n = F ? [...F.doors.values()].filter(D => D.acs).length : 0; dsSay(S, n ? `Touch a door, a card reader or a rack to try it. ${n} door${n === 1 ? " has" : "s have"} access control` : "Touch a door or a device to try it");
 };
-const _dsFree0 = _dwWkFree; _dwWkFree = function(S){ const M = S.sm; if(M){ dsPnShut(); clearInterval(M.iv); clearTimeout(M.say); if(M.raf) cancelAnimationFrame(M.raf); if(M.I){ S.scene.remove(M.I); M.I.geometry.dispose(); M.I.material.dispose(); M.I.dispose(); } _dvWipe(S, "sim"); S.sm = null; S.smT = null; } _dsFree0(S); };
+const _dsFree0 = _dwWkFree; _dwWkFree = function(S){ const M = S.sm; if(M && !S.smK){ dsPnShut(); clearInterval(M.iv); clearTimeout(M.say); if(M.raf) cancelAnimationFrame(M.raf); if(M.I){ S.scene.remove(M.I); M.I.geometry.dispose(); M.I.material.dispose(); M.I.dispose(); } _dvWipe(S, "sim"); S.sm = null; S.smT = null; } _dsFree0(S); };
 const _dsMore0 = dvBarMore; dvBarMore = window.dvBarMore = function(S, put, btn, tx){
-  _dsMore0(S, put, btn, tx); const M = S.sm, W = S.walk; if(!W || !M || !M.f) return; const off = !!W.mr, b = (on, a, x, t) => put("sim", btn(on, `dsDo('${a}','${x}')`, t, {off})); b(M.city, "city", "", M.city ? "\u26A1 City power back" : "\u26A1 Cut city power"); if(M.city || M.cut.size) b(M.dead, "dead", "", M.dead ? "Charge the batteries" : "Empty the batteries"); b(false, "doors", "1", "Open the doors"); b(false, "doors", "0", "Close the doors"); b(!!M.snd, "snd", "", M.snd ? "\u{1F50A} Sound" : "\u{1F507} Sound"); b(false, "reset", "", "\u21BA Reset everything");
+  _dsMore0(S, put, btn, tx); const M = S.sm, W = dsW(S); if(!W || !M || !M.f) return; const off = !!W.mr, b = (on, a, x, t) => put("sim", btn(on, `dsDo('${a}','${x}')`, t, {off})); b(M.city, "city", "", M.city ? "\u26A1 City power back" : "\u26A1 Cut city power"); if(M.city || M.cut.size) b(M.dead, "dead", "", M.dead ? "Charge the batteries" : "Empty the batteries"); b(false, "doors", "1", "Open the doors"); b(false, "doors", "0", "Close the doors"); b(!!M.snd, "snd", "", M.snd ? "\u{1F50A} Sound" : "\u{1F507} Sound"); b(false, "reset", "", "\u21BA Reset everything");
 };
 Object.assign(window, {dsFloor, dsMove, dsDoor, dsCard, dsLocked, dsActs, dsReset, dsPut, dsLeaf, dsPart, dsTrap, dsForce, _dsCross});

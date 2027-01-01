@@ -407,8 +407,8 @@ dwRtCableHTML = function(c){
 const _dwGpItemBoq = dwGsItemBoq;
 dwGsItemBoq = function(it, d, add){
   if(it.k === "sup_noz"){
-    const O = dwGpNozOpts(it), m = (it.p || {}).m || "";
-    add(`sup_noz|${O.deg}|${O.or}|${m}`, ["", `Discharge nozzle ${O.deg}° ${DW_GP_OR[O.or].replace(/ \(.*\)/, "").toLowerCase()}, orifice by hydraulic calculation`, m, DW_SYS.sup.lb, "No.", 1]);
+    const O = dwGpNozOpts(it), m = (it.p || {}).m || "", sp = (it.p || {}).sp || "";
+    add(`sup_noz|${O.deg}|${O.or}|${m}${sp ? "|" + sp : ""}`, ["", `Discharge nozzle ${O.deg}° ${DW_GP_OR[O.or].replace(/ \(.*\)/, "").toLowerCase()}${sp === "cv" ? ", over the false ceiling" : sp === "fv" ? ", under the raised floor" : ""}, orifice by hydraulic calculation`, m, DW_SYS.sup.lb, "No.", 1]);
     return true;
   }
   return _dwGpItemBoq(it, d, add);
@@ -478,9 +478,13 @@ function _dw3GpR(c){ const P = dwRtPipe(c); return Math.max(P ? P.od / 2000 : 0.
 function dw3GpNoz(root, it, col, X, Y, mat, ceilOf){
   if(typeof _dw3MdKit !== "function" || typeof _dw3 === "undefined" || !_dw3 || !_dw3.d) return false;
   const d = _dw3.d, Z = dwGpNet(d).noz[it.id]; if(!Z) return false;
-  const K = _dw3MdKit(mat), O = dwGpNozOpts(it), zc = _dw3GpZ(Z.c, d, ceilOf), r = _dw3GpR(Z.c), red = DW_CABLES[Z.c.t].c;
+  const K = _dw3MdKit(mat), O = dwGpNozOpts(it), zp = _dw3GpZ(Z.c, d, ceilOf), r = _dw3GpR(Z.c), red = DW_CABLES[Z.c.t].c;
   if(_dw3.opt && _dw3.opt.cut && zc > (typeof dw3CutH === "function" ? dw3CutH() : 1.2)) return true;
-  const nx = X(Number(it.x) || 0), ny = Y(Number(it.y) || 0), jx = X(Z.pt[0]), jy = Y(Z.pt[1]), gap = Math.hypot(nx - jx, ny - jy), dr = O.drop / 1000;
+  const nx = X(Number(it.x) || 0), ny = Y(Number(it.y) || 0), jx = X(Z.pt[0]), jy = Y(Z.pt[1]), gap = Math.hypot(nx - jx, ny - jy); let dr = O.drop / 1000, zc = zp;
+  // v382: over the false ceiling the nozzle stays over it, under the raised floor it goes down into that space (155)
+  const sp = typeof ceSp === "function" ? ceSp(it) : "", slab = sp === "cv" ? ceSlab(d, Number(it.x) || 0, Number(it.y) || 0) : 0, un = sp === "fv" ? dw3pVoid(d, Number(it.x) || 0, Number(it.y) || 0) : 0;
+  if(slab){ const h = ceilOf(Number(it.x) || 0, Number(it.y) || 0), lo = h + 0.11 + 0.04; if(zp > h) dr = Math.max(0.03, Math.min(dr, zp - lo)); else { O.or = "up"; dr = Math.max(0.05, Math.min(h + (slab - h) * 0.45, slab - 0.2) - zp); } }
+  else if(un > 0){ O.or = "pd"; dr = Math.max(0.05, zp - Math.max(0.16, un * 0.55)); }
   if(gap > 0.01) K.rod(root, [jx, jy, zc], [(nx - jx) / gap, (ny - jy) / gap, 0], gap, r, red);
   if(Z.run) K.sph(root, jx, jy, zc, r * 1.35, red);                       // the tee
   K.sph(root, nx, ny, zc, r * 1.25, red);                                  // the elbow or tee at the drop

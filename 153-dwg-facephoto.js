@@ -97,6 +97,3 @@ const _fpPut0 = window.mwPut; window.mwPut = function(k, v){ const Q = _dw3 && _
 // The photos are let go with the walk; when it is left while they are worked on, as soon as that is done
 const _fpOff0 = mwOff; mwOff = window.mwOff = function(S){ if(!_fp.busy){ _fp.L = []; _fp.say = ""; } _fpOff0(S); };
 function _fpLeft(){ if(!(_dw3 && _dw3.mw)){ _fp.L = []; _fp.say = ""; } }
-window._dwNetReady = _dwNetReady;
-// The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
-function _dwNetReady(){ return true; }

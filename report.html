@@ -16,6 +16,7 @@ window.addEventListener("load", function(){ setTimeout(function(){
   try{ var o = window.opener; h = (o && o.docPageHTML && o.docPageHTML(location.hash.slice(1))) || ""; }catch(e){}
   if(!h){ location.replace("./"); return; }
   document.open(); document.write(h); document.close();
+  try{ o.menuGuard(document); }catch(e){}         // v382: no browser menu on a long press here either
   var n = 0;
   (function ready(){                              // printing is asked for once, when the pictures are in
     if(document.readyState !== "complete" && ++n < 200) return setTimeout(ready, 100);

@@ -954,6 +954,7 @@ function _dvReady(V){
   try{ const s = d.createElement("style"); s.media = "screen"; s.textContent = `html{min-width:${V.w}px;background:#fff}.actions button,.actions br{display:none}`; d.head.appendChild(s); }catch(e){}
   try{
     d.addEventListener("keydown", _dvKey, true);
+    menuGuard(d);      // v382: a long press on the document marks its words, and raises no browser menu beside them
     d.addEventListener("click", e => {
       const a = e.target && e.target.closest && e.target.closest("a[href]"); if(!a) return;
       const h = a.getAttribute("href");

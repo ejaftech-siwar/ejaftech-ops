@@ -32,7 +32,7 @@ const DW_ROOF_TY = {
   sand: {lb:"Steel roof — sandwich panels", steel:1, t:60, ts:[40, 50, 60, 80, 100, 120, 150], c:"#D7DADB"},
   sheet:{lb:"Steel roof — profiled sheet", steel:1, t:0, c:"#B4BEC8"}};
 const DW_ROOF_SH = {gable:{lb:"Gable — two slopes", p:6}, mono:{lb:"Mono-pitch — one slope", p:5}, flat:{lb:"Flat — low slope", p:2}};
-const DW_CEIL_TY = {"":"None", tile:"Suspended ceiling, 600 × 600 tiles", gyp:"Gypsum board ceiling", metal:"Metal strip ceiling"};
+const DW_CEIL_TY = {"":"None", tile:"Suspended ceiling, tiles in a grid", gyp:"Gypsum board ceiling", metal:"Metal strip ceiling"};
 
 function _dwhNum(v, def){ const n = Number(v); return v != null && v !== "" && isFinite(n) ? n : def; }
 function _dwhDistSeg(px, py, ax, ay, bx, by){
@@ -95,7 +95,7 @@ function dwhRoof(d, r){
   const T = DW_ROOF_TY[r.rf] || DW_ROOF_TY[""], steel = !!T.steel, slab = r.rf === "slab";
   const sh = steel ? (DW_ROOF_SH[r.rs] ? r.rs : "gable") : "flat";
   const pitch = steel ? Math.max(0.5, Math.min(45, _dwhNum(r.rp, DW_ROOF_SH[sh].p))) : 0;
-  const eh = Wl.h || (Number(r.h) > 0 ? Number(r.h) : 3);
+  const eh = (Number(r.hs) > 0 ? Number(r.hs) : 0) || Wl.h || (Number(r.h) > 0 ? Number(r.h) : 3);
   const wallT = Wl.t || 0.2;
   const rc = dwhRect(info.poly, u, r.rdir === "x");
   const R = {r, info, u, T, steel, slab, sh, pitch, eh, wallT, rc, wallTy:Wl.ty, cl:DW_CEIL_TY[r.cl] && r.cl ? r.cl : ""};
@@ -174,7 +174,7 @@ function dwRoofHTML(obj){
   } else if(rf === "slab"){
     body += `<div class="dw-grid2" style="margin-top:8px">${_dwFld("Slab thickness (mm)", inp("rt", obj.rt, "200"))}</div>`;
   }
-  body += `<div class="dw-sh" style="margin-top:10px">False ceiling</div>` + chip("cl", DW_CEIL_TY[obj.cl] ? (obj.cl || "") : "", Object.keys(DW_CEIL_TY).map(k => [k, DW_CEIL_TY[k]]));
+  body += `<div class="dw-sh" style="margin-top:10px">False ceiling</div>` + ceHTML(obj, "", ed);
   if(R){
     const kv = [];
     if(R.steel && R.rc){
@@ -182,10 +182,10 @@ function dwRoofHTML(obj){
       if(R.frames) kv.push(["Portal frames", R.nFr + " at " + dwFmtM(R.frSp) + " m"], ["Purlins", R.nPur + " × " + dwFmtM(R.L) + " m"]);
       kv.push(["Gutters", dwFmtM(R.gutter) + " m"]);
     } else if(R.slab) kv.push(["Slab", dwFmtM(R.roofArea) + " m² × " + Math.round(R.th * 1000) + " mm"], ["Concrete", dwFmtM(R.roofArea * R.th) + " m³"]);
-    if(R.cl) kv.push(["Ceiling", dwFmtM(R.ceilArea) + " m² at " + dwFmtM(R.ch) + " m"]);
+    if(R.cl) kv.push(...ceFacts(d, obj));
     if(kv.length) body += `<div class="dw-kv" style="margin-top:8px">${kv.map(x => `<div><span>${_dwEsc(x[0])}</span><b>${_dwEsc(x[1])}</b></div>`).join("")}</div>`;
   }
-  body += `<div class="dw-note">${T.steel ? "The eave height is the height of the room's walls. A pitched roof covers the room's rectangle. Steel sizes are typical, for the drawing only — the structural design decides the real members." : rf === "slab" ? "The slab sits on top of the room's walls." : "Seen in 3D (Roof button) and counted in the Excel export."}${R && R.cl ? " The false ceiling is at the room's ceiling height." : ""}</div>`;
+  body += `<div class="dw-note">${T.steel ? "The eave height is the height of the room's walls. A pitched roof covers the room's rectangle. Steel sizes are typical, for the drawing only — the structural design decides the real members." : rf === "slab" ? "The slab sits on top of the room's walls." : "Seen in 3D (Roof button) and counted in the Excel export."}${R && R.cl ? " The false ceiling is at the room's ceiling height." : ""}</div>` + ceCheckHTML(ceChecks(d, obj)) + `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="hgOpen(${jsArg(obj.id)})">↕ Heights &amp; ceilings of all rooms</button>${ed && obj.cl === "tile" && dwUpm(d) ? `<button type="button" class="btn btn-sm btn-secondary" onclick="ceSnap(${jsArg(obj.id)})">▦ Lamps and devices to the middle of a tile</button>` : ""}</div>`;
   return `<div class="dw-sec"><div class="dw-sh">Roof & ceiling</div>${body}</div>`;
 }
 window.dwRfSet = function(f, v, num){
@@ -247,7 +247,7 @@ if(typeof dwArchSheets === "function"){
           rows.push([room, lb, DW_ROOF_SH[R.sh].lb, dwRound(R.pitch, 1), dwRound(R.eh, 2), dwRound(R.ridge, 2), `${dwRound(R.W, 2)} × ${dwRound(R.L, 2)}`, dwRound(R.roofArea, 2), R.ridgeLen ? dwRound(R.ridgeLen, 2) : "", dwRound(R.gutter, 2),
             R.frames ? R.nFr : "", R.frames ? R.nFr * 2 : "", R.frames ? dwRound(R.rafLen, 2) : "", R.frames ? R.nPur : "", R.frames ? dwRound(R.purLen, 2) : "", R.gableArea ? dwRound(R.gableArea, 2) : ""]);
         } else if(R.slab) rows.push([room, R.T.lb + ` ${Math.round(R.th * 1000)} mm`, "Flat", "", dwRound(R.eh, 2), "", "", dwRound(R.roofArea, 2), "", "", "", "", "", "", "", ""]);
-        if(R.cl) rows.push([room, DW_CEIL_TY[R.cl], "Ceiling", "", dwRound(R.ch, 2), "", "", dwRound(R.ceilArea, 2), "", "", "", "", "", "", "", ""]);
+        if(R.cl) rows.push([room, ceLb(R.r), "Ceiling", "", dwRound(R.ch, 2), "", "", dwRound(R.ceilArea, 2), "", "", "", "", "", "", "", ""]);
       });
       sheet("Roofs", "Roofs & ceilings (steel sizes typical — the structural design decides)", ["Room", "Roof / ceiling", "Shape", "Pitch (°)", "Eave / ceiling height (m)", "Ridge height (m)", "Span × length (m)", "Area (m²)", "Ridge (m)", "Gutters (m)",
         "Portal frames", "Columns", "Rafters (m)", "Purlins", "Purlins (m)", "Gable / side infill (m²)"], rows);
@@ -437,7 +437,7 @@ function dw3hRoofs(root, X, Y, mat, d, cut, on){
 function _dw3hRoof(T, root, X, Y, mat, d, R, cut, on){
   const u = R.u;
   // the false ceiling, at the room's ceiling height
-  if(R.cl && R.ch < cut && on){
+  if(R.cl && R.ch < cut && on && !(typeof ceBuild === "function" && ceBuild(root, X, Y, mat, d, R))){      // v382: tiles of any size, and those that are out (155)
     const p = R.info.poly, sh = new T.Shape(); sh.moveTo(X(p[0]), Y(p[1])); for(let i = 2; i < p.length; i += 2) sh.lineTo(X(p[i]), Y(p[i + 1])); sh.closePath();
     const geo = new T.ExtrudeGeometry(sh, {depth:R.cl === "gyp" ? 0.0125 : 0.02, bevelEnabled:false});
     let m2;

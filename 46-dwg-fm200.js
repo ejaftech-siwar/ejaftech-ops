@@ -121,7 +121,7 @@ function dwGsRoomH(z, d){
   try{
     const p = z.pts || [], n = p.length / 2; if(n < 3 || !dwUpm(d) || typeof dwRoomOfPt !== "function") return 3;
     let x = 0, y = 0; for(let i = 0; i < p.length; i += 2){ x += p[i] / n; y += p[i + 1] / n; }
-    const r = dwRoomOfPt(d, x, y); if(!r) return 3;
+    const r = dwRoomOfPt(d, x, y); if(!r) return Number(d.ch) > 0 ? Number(d.ch) : 3;
     const h = typeof dw3pCeil === "function" ? dw3pCeil(d, x, y) : Number(r.h) || 3, F = typeof dw3pRfAt === "function" ? dw3pRfAt(d, x, y) : null;
     const v = F ? (Number(F.fh) || 600) / 1000 : Math.max(0, _dwGsN(z.rf, 0));
     return dwRound(h - v > 1.5 ? h - v : h, 2);
@@ -155,6 +155,8 @@ function dwGsCalc(z, d){
   const has = k => items.filter(it => it.k === k).length;
   const det = items.filter(it => it.k === "sup_det"), dA = det.filter(it => (it.p || {}).zn !== "B").length, dB = det.filter(it => (it.p || {}).zn === "B").length;
   const cylDrawn = has("sup_cyl") + has("dc_fm200"), nozDrawn = has("sup_noz");
+  // v382: nozzles that are said to be over the false ceiling or under the floor are counted there (155)
+  const sp = items.filter(it => it.k === "sup_noz").reduce((o, it) => { const s = typeof ceSp === "function" && (it.p || {}).sp ? ceSp(it) : ""; o[s || "r"]++; return o; }, {r:0, cv:0, fv:0}), bySp = sp.cv + sp.fv > 0;
   const warn = [];
   if(!u && !z.ar) warn.push("Calibrate the drawing (or enter the floor area) to work out the volume.");
   if(z.occ !== false && cmax > A.noael) warn.push(`Up to ${cmax.toFixed(1)}% at ${tmax} °C — over the ${A.noael}% NOAEL for a room people use. Lower the concentration or confirm the room is normally unoccupied.`);
@@ -162,7 +164,8 @@ function dwGsCalc(z, d){
   if(W > 0 && hand && kgT < W * 0.995) warn.push(`${_dwGsL(kgT)} kg is filled, ${_dwGsL(W)} kg is needed for ${C}%: the room reaches ${cs.toFixed(1)}% at ${tmin} \u00B0C.`);
   if(W > 0){ const seen = new Set(); set.forEach(q => { const k = q.v + "|" + q.kg, dn = q.kg / q.v, t = _dwGsL(q.v), {lo, hi} = dwGsLim(mk, q.v), by = mk.k ? mk.lb + "'s sheet" : "the usual limit"; if(seen.has(k)) return; seen.add(k); if(q.kg > hi + 0.01) warn.push(`${_dwGsL(q.kg)} kg in a ${t} L cylinder is ${dn.toFixed(2)} kg/L. By ${by} it holds at most ${_dwGsL(hi)} kg.`); else if(q.kg < lo - 0.01) warn.push(`${_dwGsL(q.kg)} kg in a ${t} L cylinder is too little: at least ${_dwGsL(lo)} kg by ${by}. Take a smaller cylinder.`); }); if(cyls.length > 1 && seen.size > 1) warn.push("Cylinders on one manifold must have the same size and the same fill."); }
   if(cylDrawn && cylDrawn < ncyl && !(cyls.some(q => q.own) && kgT >= W * 0.995)) warn.push(`${cylDrawn} cylinder${cylDrawn === 1 ? "" : "s"} drawn, ${ncyl} ${cn > 0 ? "entered" : "needed"}.`);
-  if(nozDrawn < nR + nF + nC) warn.push(`${nozDrawn} nozzle${nozDrawn === 1 ? "" : "s"} drawn, about ${nR + nF + nC} needed (room ${nR}${nF ? ", floor void " + nF : ""}${nC ? ", ceiling void " + nC : ""}).`);
+  if(bySp) [["r", nR, "in the room"], ["fv", nF, "under the raised floor"], ["cv", nC, "over the false ceiling"]].forEach(([k, n, t]) => { if(sp[k] < n) warn.push(`${sp[k]} nozzle${sp[k] === 1 ? "" : "s"} drawn ${t}, about ${n} needed.`); else if(!n && sp[k]) warn.push(`${sp[k]} nozzle${sp[k] === 1 ? "" : "s"} ${t}, and that space is not counted in the volume: enter its height below.`); });
+  else if(nozDrawn < nR + nF + nC) warn.push(`${nozDrawn} nozzle${nozDrawn === 1 ? "" : "s"} drawn, about ${nR + nF + nC} needed (room ${nR}${nF ? ", floor void " + nF : ""}${nC ? ", ceiling void " + nC : ""}).`);
   if(!has("sup_pnl")) warn.push("No release panel for this room.");
   if(dA < 1 || dB < 1) warn.push(`Detection must be cross-zoned: ${dA} in zone A and ${dB} in zone B (at least one of each, spacing per EN 54 / BS 5839-1 at the room's height).`);
   if(!has("sup_abt")) warn.push("No abort switch at the exit door.");
@@ -170,7 +173,7 @@ function dwGsCalc(z, d){
   if(!has("sup_snd")) warn.push("No sounder / beacon inside the room.");
   if(!has("sup_sgn")) warn.push("No \"gas discharged — do not enter\" sign outside the door.");
   if(!has("sup_prv")) warn.push("No pressure relief vent (sized by the maker for the room's leakage).");
-  return {z, ag, A, area, rh, rf, cv, vR, vF, vC, V, C, tmin, tmax, alt, S, af, W, fd, nca, litres, cyl, ncyl, need, ck, ckS, kgT, cs, hand, mk, set, cmax, nR, nF, nC, items, dA, dB, cylDrawn, nozDrawn, warn};
+  return {z, ag, A, area, rh, rf, cv, vR, vF, vC, V, C, tmin, tmax, alt, S, af, W, fd, nca, litres, cyl, ncyl, need, ck, ckS, kgT, cs, hand, mk, set, cmax, nR, nF, nC, items, dA, dB, cylDrawn, nozDrawn, sp, bySp, warn};
 }
 // The litres of a drawn cylinder when its own size is chosen; 0: as its room needs
 function dwGsVl(it){ const p = it.p || {}; let z = p.sz || ""; if(z === "c" && _dwGsPos(p.vl, 0)) return Number(p.vl); if(z === "c") z = p.szo || ""; const o = z && DW_MODEL.dc_fm200.ops.find(q => q.id === z); return o ? o.L : 0; }
@@ -306,7 +309,7 @@ function dwGsRows(d){
     rows.push(["Highest concentration", `${f1(G.cmax)}% at ${G.tmax} °C`, `NOAEL ${G.A.noael}%${z.occ === false ? " (room normally unoccupied)" : ""}`]);
     rows.push(["Nozzles", `${G.nR + G.nF + G.nC} (room ${G.nR}${G.nF ? ", floor void " + G.nF : ""}${G.nC ? ", ceiling void " + G.nC : ""})`, `About ${G.nca} m² and 4.9 m height per nozzle`]);
     rows.push(["Discharge / hold", "10 s / 10 min", "NFPA 2001, ISO 14520-1"]);
-    rows.push(["Drawn in the room", `${G.cylDrawn} cylinders, ${G.nozDrawn} nozzles, ${G.dA} + ${G.dB} detectors (A + B)`, "Symbols inside the room, or set to this room"]);
+    rows.push(["Drawn in the room", `${G.cylDrawn} cylinders, ${G.nozDrawn} nozzles${G.bySp ? ` (room ${G.sp.r}${G.sp.fv ? ", floor void " + G.sp.fv : ""}${G.sp.cv ? ", ceiling void " + G.sp.cv : ""})` : ""}, ${G.dA} + ${G.dB} detectors (A + B)`, "Symbols inside the room, or set to this room"]);
     G.warn.forEach(w => rows.push(["CHECK", w, ""]));
   });
   if(rows.length) _dwCbLines("Agent quantity is a design estimate. Pipe sizes, nozzle orifices, the pressure relief vent and the final quantity come from the maker's certified hydraulic calculation; prove the room by a door-fan integrity test (ISO 14520-1 Annex E).")
@@ -340,7 +343,7 @@ function dwGsZoneHTML(z){
     ${_dwFld("Ceiling void (m)", num("cv", z.cv, "0 = none"))}${dwUpm(d) ? "" : _dwFld("Floor area (m²)", num("ar", z.ar, ""))}
     ${_dwFld("Lowest room temperature (°C)", num("tmin", z.tmin, 20))}${_dwFld("Highest room temperature (°C)", num("tmax", z.tmax, 30))}
     ${_dwFld("Height above sea level (m)", num("alt", z.alt, "Erbil about 420"))}${_dwFld("Countdown before the gas", _dwSel("cdn", String(dwGsCdn(z)), Array.from({length:13}, (_, i) => [String(i * 5), i ? i * 5 + " s" : "None"]), true))}${_dwFld("Area per nozzle (m²)", num("nca", z.nca, 95))}</div>
-    <div class="dw-tgs">${_dwChkF("occ", z.occ !== false, "People use this room (check NOAEL)")}</div>
+    ${typeof hgGasHTML === "function" ? hgGasHTML(z, G) : ""}<div class="dw-tgs">${_dwChkF("occ", z.occ !== false, "People use this room (check NOAEL)")}</div>
     ${dwGsCylHTML(z, G, num)}
     <div class="dw-kv"><div><span>Volume</span><b>${dwRound(G.V, 1)} m³</b></div><div><span>Agent needed</span><b>${dwRound(G.W, 1)} kg</b></div><div><span>Cylinders</span><b>${[...new Set(G.set.map(q => _dwGsL(q.v) + " L, " + _dwGsL(q.kg) + " kg"))].map(k => `${G.set.filter(q => _dwGsL(q.v) + " L, " + _dwGsL(q.kg) + " kg" === k).length} × ${k}`).join("<br>") || "—"}</b></div><div><span>Filled in all</span><b>${dwRound(G.kgT, 1)} kg</b></div><div><span>Gives</span><b>${dwRound(G.cs, 1)}%</b></div><div><span>Nozzles</span><b>${G.nR + G.nF + G.nC}</b></div></div>
     ${G.warn.length ? `<div class="dw-warn">${G.warn.map(w => "⚠ " + _dwEsc(w)).join("<br>")}</div>` : `<div class="dw-note">Everything a gas room needs is drawn.</div>`}

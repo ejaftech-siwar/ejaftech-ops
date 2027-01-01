@@ -23,9 +23,9 @@ const _sgWay = n => { const L = []; for(let q = n; q; q = q.up) L.unshift(q); re
 const _sgPick = (A, cur) => { const L = A.slice(0, 40).map(n => ({key:n.id, nm:n.nm})); return _dyPick(L, L.find(q => cur && q.key === cur.id)); };
 // The way from a place to its head, drawn through the walls
 function _sgDraw(S, n, col){
-  const M = S.sm, F = M.f, X = F.X, T = THREE; _dvWipe(S, "sim"); const id = "sg:" + n.id; if(M.trace === id){ M.trace = ""; dsSay(S, ""); return; } M.trace = id; const up = S.walk.z + Math.min(2.7, (S.walk.room && S.walk.room.top || 3) - 0.15), v = (x, y, z) => new T.Vector3(x, y, z), seg = [], W = _sgWay(n);
-  W.forEach(q => { if(!q.up) return; const K = q.e.c && typeof dwCkPath === "function" && dwCkPath(S, q.e.c.id, S.walk.k); if(K) return dsCabSeg(K, seg);      // v375: on the cable itself
-    const P = q.e.c && (q.e.c.pts || []).length >= 4 ? q.e.c.pts : null, at = o => { const p = dvOf(S, o.id, S.walk.k); return p ? v(p.b.x, p.b.y, p.b.z) : v(o.x, o.y, S.walk.z + 1); }; let a = at(q.up), b = at(q); if(!P){ seg.push(a, b); return; } if(q.e.c.from === q.id){ const t = a; a = b; b = t; } const p0 = v(X.X(P[0]), X.Y(P[1]), up), p1 = v(X.X(P[P.length - 2]), X.Y(P[P.length - 1]), up); seg.push(a, p0); for(let i = 0; i + 3 < P.length; i += 2) seg.push(v(X.X(P[i]), X.Y(P[i + 1]), up), v(X.X(P[i + 2]), X.Y(P[i + 3]), up)); seg.push(p1, b); });
+  const M = S.sm, F = M.f, X = F.X, T = THREE; _dvWipe(S, "sim"); const id = "sg:" + n.id; if(M.trace === id){ M.trace = ""; dsSay(S, ""); return; } M.trace = id; const up = dsW(S).z + Math.min(2.7, (dsW(S).room && dsW(S).room.top || 3) - 0.15), v = (x, y, z) => new T.Vector3(x, y, z), seg = [], W = _sgWay(n);
+  W.forEach(q => { if(!q.up) return; const K = q.e.c && typeof dwCkPath === "function" && dwCkPath(S, q.e.c.id, dsW(S).k); if(K) return dsCabSeg(K, seg);      // v375: on the cable itself
+    const P = q.e.c && (q.e.c.pts || []).length >= 4 ? q.e.c.pts : null, at = o => { const p = dvOf(S, o.id, dsW(S).k); return p ? v(p.b.x, p.b.y, p.b.z) : v(o.x, o.y, dsW(S).z + 1); }; let a = at(q.up), b = at(q); if(!P){ seg.push(a, b); return; } if(q.e.c.from === q.id){ const t = a; a = b; b = t; } const p0 = v(X.X(P[0]), X.Y(P[1]), up), p1 = v(X.X(P[P.length - 2]), X.Y(P[P.length - 1]), up); seg.push(a, p0); for(let i = 0; i + 3 < P.length; i += 2) seg.push(v(X.X(P[i]), X.Y(P[i + 1]), up), v(X.X(P[i + 2]), X.Y(P[i + 3]), up)); seg.push(p1, b); });
   if(seg.length) dsCabLit(S, seg, col); dsSay(S, `${n.nm}: ${W.map(q => q.nm).join(", ")}`, "ok"); _dw3Need();
 }
 

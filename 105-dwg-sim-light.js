@@ -21,7 +21,7 @@ function _ltM(S){ const M = S.sm; return M.lt || (M.lt = {g:new Map(), l:new Map
 const _ltDay = S => /morning|noon/.test(dvS(S).tm || "noon");
 // The fittings of the drawing in the rooms of the walk (metres): asked for while the ceilings are made (93)
 function ltOwn(S, d, X){
-  const M = new Map(), L = (S.walk.R || []).map(r => { const P = []; for(let i = 0; i < r.poly.length; i += 2) P.push(X.X(r.poly[i]), X.Y(r.poly[i + 1])); return {r, P}; }).sort((a, b) => a.r.area - b.r.area);
+  const M = new Map(), L = (dsW(S).R || []).map(r => { const P = []; for(let i = 0; i < r.poly.length; i += 2) P.push(X.X(r.poly[i]), X.Y(r.poly[i + 1])); return {r, P}; }).sort((a, b) => a.r.area - b.r.area);
   (d.items || []).forEach(it => { if(!LT_FT.test(it.k)) return; const x = X.X(Number(it.x)), y = X.Y(Number(it.y)), q = L.find(q => _dwkIn(x, y, q.P)); if(q) _faGet(M, q.r, () => []).push({x, y, w:Math.max(3, dwMepLoadW(it) || 20), it}); }); return M;
 }
 function ltInit(S, F){
@@ -44,13 +44,13 @@ function ltInit(S, F){
   });
   L.by.forEach(l => { const g = _ltNamed(L, l); if(g && g !== "none"){ l.g = g; g.L.push(l); } else if(g) l.g = null; else if(!l.o && !l.out) l.g = null; });
   if(F.el){ const B = F.el.bd.filter(b => !b.n._s.some(s => F.el.bd.some(q => q.key === s))).sort((a, b) => (b.B.inc || 0) - (a.B.inc || 0))[0]; L.root = B || null; }
-  L.os.forEach(q => { if(q.fresh && q.o){ const W = S.walk, in1 = at(W.x, W.y) === q.o.q; q.s.occ = in1; q.s.at = Date.now(); if(!in1) q.o.g.forEach(g => { g.s.on = false; }); } });
+  L.os.forEach(q => { if(q.fresh && q.o){ const W = dsW(S), in1 = at(W.x, W.y) === q.o.q; q.s.occ = in1; q.s.at = Date.now(); if(!in1) q.o.g.forEach(g => { g.s.on = false; }); } });
   ltBind(S);
 }
 function _ltNamed(L, l){ const v = String((l.it.p || {}).lsw || ""); if(!v) return null; if(v === "none") return "none"; const [id, n] = v.split("|"), q = L.sw.get(id); return q ? q.g[Math.min(q.g.length, Number(n) || 1) - 1] : null; }
 // The plain lamps of the walk and the fittings are joined to the rooms: called when the ceilings are made and when the systems start
 function ltBind(S){
-  const F = S.sm && S.sm.f, L = F && F.lt, V = dvS(S); if(!L || !S.walk || F.k !== S.walk.k) return; L.R.forEach(o => { o.V = (V.lamps || []).filter(l => l.r === o.r).map(l => ({v:l, l:l.it ? L.by.get(l.it.id) : null, g:l.it ? null : o.at(l.x, l.y)})); o.em.forEach(e => { if(e.k === "lt_em") o.V.push({v:{x:e.x, y:e.y, z:(S.walk.z || 0) + (o.r.top || 3) - 1, k:0.22}, e}); }); o.sig = ""; o.ly.clear(); o.tx = null; }); if(F.R) ltPaint(S);
+  const F = S.sm && S.sm.f, L = F && F.lt, V = dvS(S); if(!L || !dsW(S) || F.k !== dsW(S).k) return; L.R.forEach(o => { o.V = (V.lamps || []).filter(l => l.r === o.r).map(l => ({v:l, l:l.it ? L.by.get(l.it.id) : null, g:l.it ? null : o.at(l.x, l.y)})); o.em.forEach(e => { if(e.k === "lt_em") o.V.push({v:{x:e.x, y:e.y, z:(dsW(S).z || 0) + (o.r.top || 3) - 1, k:0.22}, e}); }); o.sig = ""; o.ly.clear(); o.tx = null; }); if(F.R) ltPaint(S);
 }
 
 // ── Which lamp burns, and how much ──────────────────────────────────────────
@@ -68,7 +68,7 @@ function ltPaint(S){
     const A = o.V || []; A.forEach(a => { a.lv = a.e ? a.e.s.lit ? 1 : 0 : a.l ? a.l.lv : pw ? _ltGv(S, L, a.g, o) : 0; }); let k = 0, q = 0; A.forEach(a => { if(a.e) return; k += a.v.k; q += a.v.k * a.lv; }); o.lv = k ? q / k : o.L.length ? o.L.reduce((z, l) => z + l.lv, 0) / o.L.length : pw ? o.g.reduce((z, g) => z + _ltGv(S, L, g, o), 0) / o.g.length : 0; const em = A.some(a => a.e && a.lv); if(o.lv < 0.08 && (!o.win || V.tm === "night")){ dk[o.key] = 1; nd++; }
     const sig = A.map(a => a.lv.toFixed(2)).join() + "|" + o.g.map(g => _ltGv(S, L, g, o).toFixed(2)).join() + pw; if(sig === o.sig) return; o.sig = sig; ch = true; if(_ltRoom(o, V, em)) map = true;
     if(V.lmI && V.sp && THREE.Color){ const c = new THREE.Color(); V.sp.forEach((p, i) => { if(p[4] !== o.r) return; const v = pw ? _ltGv(S, L, o.at(p[0], p[1]), o) : 0; c.set(v > 0 ? 0xFFFFFF : 0x5B6066); if(v > 0 && v < 1) c.multiplyScalar(0.72 + 0.28 * v); V.lmI.setColorAt(i, c); }); if(V.lmI.instanceColor){ V.lmI.instanceColor.needsUpdate = true; V.lm.needsUpdate = !V.lmC; V.lmC = 1; } }
-  }); L.dk = nd ? dk : 0; if(map){ V.lt.needsUpdate = true; V.ld.needsUpdate = true; } ltPools(S, F); if(ch && !S.walk.raf) _dw3Need(); return ch;
+  }); L.dk = nd ? dk : 0; if(map){ V.lt.needsUpdate = true; V.ld.needsUpdate = true; } ltPools(S, F); if(ch && !dsW(S).raf) _dw3Need(); return ch;
 }
 function ltDk(S){ const L = S.sm.f && S.sm.f.lt; return L ? L.dk : 0; }
 // The light map of one room (93) for the levels its lamps have now
@@ -88,7 +88,7 @@ function ltPools(S, F){
   if(!Z.G){
     if(!_ltTx){ const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, "rgba(255,226,178,1)"); q.addColorStop(0.35, "rgba(255,222,170,.55)"); q.addColorStop(0.7, "rgba(255,216,160,.16)"); q.addColorStop(1, "rgba(255,216,160,0)"); g.fillStyle = q; g.fillRect(0, 0, 128, 128); _ltTx = new T.CanvasTexture(c); }
     Z.G = new T.Group(); Z.G.userData.F = F; const geo = new T.PlaneGeometry(1, 1), mat = new T.MeshBasicMaterial({map:_ltTx, transparent:true, depthWrite:false, toneMapped:false, blending:T.AdditiveBlending, opacity:0.5}); Z.G.userData.m = mat;
-    L.out.forEach(l => { const a = (Number(l.it.a) || 0) * Math.PI / 180, z = dwMdSize(l.it) || {}, o = z.o || {}, h = l.it.k === "lt_pole" ? (z.H || 8000) / 1000 : l.it.k === "lt_flood" ? 4 : 1, r = l.it.k === "lt_pole" ? h * 1.7 : l.it.k === "lt_flood" ? 5.5 : 2.6, off = l.it.k === "lt_flood" ? 4 : l.it.k === "lt_pole" ? Number(o.arm) || 0 : 0, m = new T.Mesh(geo, mat); m.position.set(l.x + Math.cos(a) * off, l.y + Math.sin(a) * off, (S.walk ? S.walk.z : 0) + 0.035); m.scale.set(r * 2 * (l.it.k === "lt_flood" ? 1.25 : 1), r * 2, 1); m.rotation.z = a; m.renderOrder = 2; l.pool = m; Z.G.add(m); }); S.scene.add(Z.G);
+    L.out.forEach(l => { const a = (Number(l.it.a) || 0) * Math.PI / 180, z = dwMdSize(l.it) || {}, o = z.o || {}, h = l.it.k === "lt_pole" ? (z.H || 8000) / 1000 : l.it.k === "lt_flood" ? 4 : 1, r = l.it.k === "lt_pole" ? h * 1.7 : l.it.k === "lt_flood" ? 5.5 : 2.6, off = l.it.k === "lt_flood" ? 4 : l.it.k === "lt_pole" ? Number(o.arm) || 0 : 0, m = new T.Mesh(geo, mat); m.position.set(l.x + Math.cos(a) * off, l.y + Math.sin(a) * off, (dsW(S) ? dsW(S).z : 0) + 0.035); m.scale.set(r * 2 * (l.it.k === "lt_flood" ? 1.25 : 1), r * 2, 1); m.rotation.z = a; m.renderOrder = 2; l.pool = m; Z.G.add(m); }); S.scene.add(Z.G);
   }
   Z.G.visible = dk; Z.G.userData.m.opacity = V.tm === "night" ? 0.55 : 0.3; L.out.forEach(l => { if(l.pool) l.pool.visible = l.lv > 0; });
 }
@@ -111,7 +111,7 @@ function emAl(S){ const L = S.sm.f.lt, A = []; L.em.forEach(e => { if(e.s.r.lamp
 // ── Time: sensors, tests, times of the day ──────────────────────────────────
 function ltScene(S, k, why){ const L = S.sm.f.lt, q = LT_SC[k], P = L.lcp; L.G.forEach(g => { g.s.on = q[1] > 0; if(q[1]) g.s.lv = q[1]; }); if(P) P.s.sc = k; _elSay(S, P ? "lt:" + P.id : "lt", P ? P.nm : "Light", `scene ${q[0]}${why ? `, ${why}` : ""}`, "ok", !!why); }
 function ltTick(S, dt){
-  const M = S.sm, F = M.f, L = F.lt, Z = _ltM(S), W = S.walk, now = Date.now(), tm = dvS(S).tm || "noon"; if(!L || !F.R) return; let ch = false;
+  const M = S.sm, F = M.f, L = F.lt, Z = _ltM(S), W = dsW(S), now = Date.now(), tm = dvS(S).tm || "noon"; if(!L || !F.R) return; let ch = false;
   if(Z.tm !== tm){ if(Z.tm && L.lcp && L.lcp.s.time && !_ltBus(S, L)) ltScene(S, LT_BY[tm] || "work", "by the time of day"); Z.tm = tm; ch = true; }
   const mv = Math.hypot(W.x - (L.wx || 0), W.y - (L.wy || 0)) > 0.03 || Math.abs(W.a - (L.wa || 0)) > 0.04; if(mv){ L.wx = W.x; L.wy = W.y; L.wa = W.a; } const here = daRoomAt(S, W.x, W.y);
   L.os.forEach(q => {

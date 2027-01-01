@@ -76,7 +76,7 @@ function slShape(N, I, z){
   })); const few = q => ({h:slFew(q.h, 18), z:q.z, lo:q.lo}); return slJoin(L).map(few).concat(...Object.keys(mv).map(k => slJoin(mv[k]).map(q => Object.assign(few(q), {mv:k}))));
 }
 // While a model is built for the walk, or a floor of a building for the screen: a phone that draws the plain look keeps that floor for the walk (71)
-function slOn(S){ return !!(S && S.root && (S.walk || (S.headless && S.opt && S.opt.bl && S.opt.join))); }
+function slOn(S){ return !!(S && S.root && (dsW(S) || (S.headless && S.opt && S.opt.bl && S.opt.join))); }
 const _slMem = new Map();
 // What was added to the model since n0 stands at F {x, y, a, fl, id, k}: its outlines are kept with it. key: what the shape depends on
 function slTake(S, n0, F, z, key){
@@ -102,12 +102,12 @@ const _slFx0 = _dw3Fx; _dw3Fx = function(f, root, X, Y, mat, cut){
   try{ slTake(S, n, {x:X(Number(f.x)), y:Y(Number(f.y)), a:(Number(f.a) || 0) * Math.PI / 180, fl:!!f.fl, id:f.id, k:f.k}, 0, "fx|" + [f.k, f.w, f.dp, JSON.stringify(f.p || {}), S.d.bld ? dwBldHt(S.d) : 3].join("|")); }catch(e){ console.warn("solid", f.k, e); } return v;
 };
 const _slKeep0 = _dwB3Keep; _dwB3Keep = function(S){ const M = _slKeep0.apply(null, arguments); M.sl = S.sl || []; return M; };
-const _slBuild0 = _dw3Build; _dw3Build = function(){ const S = _dw3; if(S) S.sl = []; _slBuild0(); if(S && S.walk && S.walk.sl){ S.walk.G = null; slFloor(S); } };
+const _slBuild0 = _dw3Build; _dw3Build = function(){ const S = _dw3; if(S) S.sl = []; _slBuild0(); if(S && dsW(S) && dsW(S).sl){ dsW(S).G = null; slFloor(S); } };
 
 // ── The floor one is on ─────────────────────────────────────────────────────
 // W.sl = {B: the walls it belongs to, L: the solids in the scene's metres, G: in squares of 1 m, gr: what carries}
 function slFloor(S){
-  const W = S.walk, N = W.sl = {B:W.B, L:[], G:new Map(), gr:null}; let L = S.sl || [], ox = 0, oy = 0; if(S.bl){ const q = (S.pkF || []).find(f => f.k === W.k); L = q && q.M.sl || []; if(q){ ox = q.M.dx - S.cx; oy = q.M.dy - S.cy; } }
+  const W = dsW(S), N = W.sl = {B:W.B, L:[], G:new Map(), gr:null}; let L = S.sl || [], ox = 0, oy = 0; if(S.bl){ const q = (S.pkF || []).find(f => f.k === W.k); L = q && q.M.sl || []; if(q){ ox = q.M.dx - S.cx; oy = q.M.dy - S.cy; } }
   L.forEach(q => slSet(N, Object.assign({}, q, {h:q.h.map(p => [p[0] + ox, p[1] + oy])}))); N.gr = slGround(S); return N;
 }
 function slSet(N, q){ let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; q.h.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); q.b = [x0, y0, x1, y1]; N.L.push(q); for(let i = Math.floor(x0 - 0.3); i <= Math.floor(x1 + 0.3); i++) for(let j = Math.floor(y0 - 0.3); j <= Math.floor(y1 + 0.3); j++){ const k = i + "," + j, L = N.G.get(k); if(L) L.push(q); else N.G.set(k, [q]); } return q; }
@@ -118,12 +118,12 @@ const _slPass0 = dsPass; dsPass = window.dsPass = function(S, it, ok){ const M =
 // The leaf of a door that stands open is in the way too: from its hinge to its end
 function slLeaves(S){ const M = S.sm, F = M && M.f, o = F && F.off; if(!F) return []; const L = []; F.doors.forEach(D => { if(D.q < 0.5) return; (D.L || []).forEach(t => { if(t.t !== "leaf" || !(t.len > 0)) return; const a = t.A(dsOpenAng(t) * D.q), x = t.x + o[0], y = t.y + o[1]; L.push({id:D.id, k:"leaf", r:0.09, h:[[x, y], [x + Math.cos(a) * t.len, y + Math.sin(a) * t.len]], z:D.ht}); }); }); return L; }
 // What is nearer than r to a point
-function slHits(S, x, y, r, tall){ const N = S.walk.sl, O = [], see = q => { if(tall && q.z < tall) return; const R = q.r ? Math.min(r, q.r) : r, b = q.b; if(b && (x < b[0] - R || x > b[2] + R || y < b[1] - R || y > b[3] + R) || slGone(S, q)) return; const d = slDist(q.h, x, y); if(d[0] < R - 1e-6) O.push({q, m:R - d[0], d}); }; (N.G.get(Math.floor(x) + "," + Math.floor(y)) || []).forEach(see); if(!tall) slLeaves(S).forEach(see); return O; }
+function slHits(S, x, y, r, tall){ const N = dsW(S).sl, O = [], see = q => { if(tall && q.z < tall) return; const R = q.r ? Math.min(r, q.r) : r, b = q.b; if(b && (x < b[0] - R || x > b[2] + R || y < b[1] - R || y > b[3] + R) || slGone(S, q)) return; const d = slDist(q.h, x, y); if(d[0] < R - 1e-6) O.push({q, m:R - d[0], d}); }; (N.G.get(Math.floor(x) + "," + Math.floor(y)) || []).forEach(see); if(!tall) slLeaves(S).forEach(see); return O; }
 
 // ── What carries one ────────────────────────────────────────────────────────
 // Everything of a floor that is not the flat slab, in the scene's metres, heights from the floor's own level
 function slGround(S){
-  const W = S.walk, d = _dwWkFloor(S), X = _dwWkXf(S, d), g = {rf:[], st:[], ho:[], ba:[], ou:null, si:null, bb:[], top:!S.bl}, flat = (p, A) => { const o = []; for(let i = 0; i + 1 < p.length; i += 2) o.push(A.X(p[i]), A.Y(p[i + 1])); return o; }, box = p => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for(let i = 0; i < p.length; i += 2){ b[0] = Math.min(b[0], p[i]); b[2] = Math.max(b[2], p[i]); b[1] = Math.min(b[1], p[i + 1]); b[3] = Math.max(b[3], p[i + 1]); } return b; };
+  const W = dsW(S), d = _dwWkFloor(S), X = _dwWkXf(S, d), g = {rf:[], st:[], ho:[], ba:[], ou:null, si:null, bb:[], top:!S.bl}, flat = (p, A) => { const o = []; for(let i = 0; i + 1 < p.length; i += 2) o.push(A.X(p[i]), A.Y(p[i + 1])); return o; }, box = p => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for(let i = 0; i < p.length; i += 2){ b[0] = Math.min(b[0], p[i]); b[2] = Math.max(b[2], p[i]); b[1] = Math.min(b[1], p[i + 1]); b[3] = Math.max(b[3], p[i + 1]); } return b; };
   (d.zones || []).forEach(z => { if(z.t !== "rf" || (z.pts || []).length < 6) return; const p = flat(z.pts, X), h = (Number(z.fh) || 600) / 1000; let e = []; try{ if(typeof dwAfWays === "function") e = dwAfWays(z, d).flatMap(q => _afSg(_afMap(q, x => X.X(x), y => X.Y(y))).map(p => q.sg ? Object.assign({}, p, {out:q.out}) : p)); }catch(x){ console.warn("raised floor", x); } const b = box(p); e.forEach(q => { if(q.out) (q.k === "flat" || q.ld || q.b ? [[0, 1], [0, -1], [q.ld + q.run, 1], [q.ld + q.run, -1]] : [[0, 1], [0, -1]]).forEach(([t, s]) => { const x = q.x + Math.cos(q.a) * t - Math.sin(q.a) * s * q.w / 2, y = q.y + Math.sin(q.a) * t + Math.cos(q.a) * s * q.w / 2; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }); }); g.rf.push({p, b, h, e}); });
   if(g.rf.length && typeof dwAfDoors === "function") try{ dwAfDoors(d).forEach(q => { const p = flat(q.p, X); g.rf.push({p, b:box(p), h:q.h, e:[], dr:1}); }); }catch(x){ console.warn("raised floor", x); }      // in a door between two of them
   const fx = (F, A, z0) => (F.fx || []).forEach(f => { if(!/^(stair|stairU|ramp)$/.test(f.k) || dw3FxDown(f, F) || typeof dwAfIsWay === "function" && dwAfIsWay(f, F)) return; const K = DW_FX[f.k], p = f.p || {}, H = f.k === "ramp" ? (Number(p.rise) > 0 ? Number(p.rise) : 0.5) : F.bld ? dwBldHt(F) : 3, u = A.u, q = {k:f.k, x:A.X(Number(f.x)), y:A.Y(Number(f.y)), a:(Number(f.a) || 0) * Math.PI / 180, fl:!!f.fl, w:Number(f.w) > 0 ? Number(f.w) : K.w, dp:Number(f.dp) > 0 ? Number(f.dp) : K.dp, n:Number(p.n) || 0, H, z:z0}; q.p = flat(dwFxPoly(f, u), A); q.b = box(q.p); if(z0 < 0 && H < -z0 - 0.4) return; g.st.push(q); });
@@ -143,19 +143,19 @@ function slStair(q, x, y){
 }
 // The way up to a raised floor at a point: its height there, or null beside it. q: {x, y, a, w, ld (landing), run, n, b (the level it starts from), h, k}
 function slWay(q, x, y){ const dx = x - q.x, dy = y - q.y, c = Math.cos(q.a), s = Math.sin(q.a), t = dx * c + dy * s, v = -dx * s + dy * c; if(Math.abs(v) > q.w / 2 + 1e-6 || t < -(q.bk || 0) - 1e-6 || t > q.ld + q.run + 1e-6) return null; const b = q.b || 0, H = q.h - b; if(t <= q.ld) return b; const f = Math.min(1, (t - q.ld) / (q.run || 1)); return q.k === "ramp" ? b + H * f : b + Math.min(H, H / q.n * (f * (q.n - 1) + 0.5)); }
-function slSite(S, x, y){ const g = S.walk.sl.gr; if(!g.si) return 0; const k = Math.round(x * 10) + "," + Math.round(y * 10); let z = g.si.get(k); if(z == null){ const d = _dwWkFloor(S), X = S.bl ? dwBldXf(d) : null, u = dwUpm(d) || 1, p = X ? {x:X.IX(x + S.cx), y:X.IY(y + S.cy)} : {x:x * u + S.cx, y:y * u + S.cy}; try{ z = S.walk.R.some(r => _dwkIn(p.x, p.y, r.poly)) ? 0 : dwSiteGroundZ(p, d) || 0; }catch(e){ z = 0; } if(g.si.size > 40000) g.si.clear(); g.si.set(k, z); } return z; }
+function slSite(S, x, y){ const g = dsW(S).sl.gr; if(!g.si) return 0; const k = Math.round(x * 10) + "," + Math.round(y * 10); let z = g.si.get(k); if(z == null){ const d = _dwWkFloor(S), X = S.bl ? dwBldXf(d) : null, u = dwUpm(d) || 1, p = X ? {x:X.IX(x + S.cx), y:X.IY(y + S.cy)} : {x:x * u + S.cx, y:y * u + S.cy}; try{ z = dsW(S).R.some(r => _dwkIn(p.x, p.y, r.poly)) ? 0 : dwSiteGroundZ(p, d) || 0; }catch(e){ z = 0; } if(g.si.size > 40000) g.si.clear(); g.si.set(k, z); } return z; }
 // {c: the heights one can stand on here, v: what is in the way above them [[from, to], …]}
 function slAt(S, x, y){
-  const g = S.walk.sl.gr, C = [], V = []; let slab = !g.ho.some(q => _slIn(q, x, y)); if(slab && g.ou && !g.ou.some(q => _slIn(q, x, y)) && !g.ba.some(q => _slIn(q, x, y))) slab = false;
+  const g = dsW(S).sl.gr, C = [], V = []; let slab = !g.ho.some(q => _slIn(q, x, y)); if(slab && g.ou && !g.ou.some(q => _slIn(q, x, y)) && !g.ba.some(q => _slIn(q, x, y))) slab = false;
   g.rf.forEach(q => { const H = q.e.map(e => slWay(e, x, y)).filter(h => h != null); if(H.length){ slab = false; C.push(Math.max(...H)); return; } if(!_slIn(q, x, y)) return; C.push(q.h); V.push([q.h - 0.04, q.h]); });
   g.st.forEach(q => { if(!(x >= q.b[0] && x <= q.b[2] && y >= q.b[1] && y <= q.b[3])) return; const h = slStair(q, x, y); if(h == null) return; const z = q.z + h; V.push([q.k === "ramp" ? q.z : z - 0.3, z]); if(g.top && q.z >= 0){ const t = slTop(S, x, y); if(t && z + DW_SL.head > t) return; } C.push(z); });
   if(slab) C.push(slSite(S, x, y)); return {c:C, v:V};
 }
-function slTop(S, x, y){ const X = _dwWkXf(S, _dwWkFloor(S)); for(const r of S.walk.R){ if(!r.top) continue; if(!r.sp){ r.sp = []; for(let i = 0; i < r.poly.length; i += 2) r.sp.push(X.X(r.poly[i]), X.Y(r.poly[i + 1])); } if(_dwkIn(x, y, r.sp)) return r.top; } return 0; }
+function slTop(S, x, y){ const X = _dwWkXf(S, _dwWkFloor(S)); for(const r of dsW(S).R){ if(!r.top) continue; if(!r.sp){ r.sp = []; for(let i = 0; i < r.poly.length; i += 2) r.sp.push(X.X(r.poly[i]), X.Y(r.poly[i + 1])); } if(_dwkIn(x, y, r.sp)) return r.top; } return 0; }
 // Where the foot comes to stand at a point when it is at height z now, or null: too high a step, an opening, no room for the head
 function slFoot(S, x, y, z){ const q = slAt(S, x, y); let b = null; for(const c of q.c) if(c <= z + DW_SL.up && c >= z - DW_SL.dn && (b == null || c > b) && !q.v.some(([l, h]) => h > c + DW_SL.up && l < c + DW_SL.head)) b = c; return b; }
 // The floor of a place one is put on: the raised floor, its steps, else the slab
-function slPrime(S, x, y){ const g = S.walk.sl.gr; if(!g.any) return slSite(S, x, y); const q = slAt(S, x, y); let b = null; for(const c of q.c) if((b == null || Math.abs(c) < Math.abs(b)) && !q.v.some(([l, h]) => h > c + DW_SL.up && l < c + DW_SL.head)) b = c; return b; }
+function slPrime(S, x, y){ const g = dsW(S).sl.gr; if(!g.any) return slSite(S, x, y); const q = slAt(S, x, y); let b = null; for(const c of q.c) if((b == null || Math.abs(c) < Math.abs(b)) && !q.v.some(([l, h]) => h > c + DW_SL.up && l < c + DW_SL.head)) b = c; return b; }
 // The side on which there is an edge (one would fall, or the step is too high): its direction, or null
 function slEdge(S, x, y, z){ let nx = 0, ny = 0, n = 0; for(let i = 0; i < 12; i++){ const a = i * Math.PI / 6, c = Math.cos(a), s = Math.sin(a); if(slFoot(S, x + c * DW_SL.edge, y + s * DW_SL.edge, z) == null){ nx += c; ny += s; n++; } } const l = Math.hypot(nx, ny); return n && l > 1e-6 ? [nx / l, ny / l] : null; }
 
@@ -176,7 +176,7 @@ const _slMv0 = dwWkMove; dwWkMove = window.dwWkMove = function(B, x, y, dx, dy, 
 };
 // The height of the foot after one was moved by something else: a way that is followed, a tour, a jump to a room
 function slStep(S){
-  const W = S.walk, N = W.sl; if(!N || !N.gr || (W.gx === W.x && W.gy === W.y && W.gz != null)) return; const far = W.gx == null || Math.hypot(W.x - W.gx, W.y - W.gy) > 0.6, h = far || W.gz == null ? null : N.gr.any ? slFoot(S, W.x, W.y, W.gz) : slSite(S, W.x, W.y); W.gx = W.x; W.gy = W.y;
+  const W = dsW(S), N = W.sl; if(!N || !N.gr || (W.gx === W.x && W.gy === W.y && W.gz != null)) return; const far = W.gx == null || Math.hypot(W.x - W.gx, W.y - W.gy) > 0.6, h = far || W.gz == null ? null : N.gr.any ? slFoot(S, W.x, W.y, W.gz) : slSite(S, W.x, W.y); W.gx = W.x; W.gy = W.y;
   if(h != null) W.gz = h; else { const p = slPrime(S, W.x, W.y); W.gz = p == null ? far ? 0 : W.gz : p; if(far) W.gj = true; }
 }
 
@@ -200,11 +200,11 @@ function slStorey(S){
 const _slEnter0 = _dwWkEnter; _dwWkEnter = function(S, place){ const W = S.walk; if(W){ W.sl = null; W.gx = W.gy = W.gz = W.gs = null; } _slEnter0(S, place); if(S.walk && S.walk.B && (!S.walk.sl || S.walk.sl.B !== S.walk.B)) slFloor(S); };
 // The figure, its shadow and the camera behind it stand on that floor. Tall things are in the camera's way as walls are
 let _slSee = null;
-function slLift(S, f){ const W = S.walk, g = W && W.gs || 0, z = W && W.z, R = W && W.room; if(!g) return f(); W.z = z + g; if(R && R.top) W.room = Object.assign({}, R, {top:Math.max(1.2, W.sl && W.sl.gr.st.some(q => _slIn(q, W.x, W.y)) ? 99 : R.top - g)}); try{ return f(); } finally { W.z = z; W.room = R; } }
-const _slFree0 = dwWkFree; dwWkFree = window.dwWkFree = function(B, x, y, r){ const S = _slSee; return _slFree0(B, x, y, r) && !(S && S.walk && S.walk.B === B && S.walk.sl && (slHits(S, x, y, r, 1.5).length || _slSeeZ && slHeads(S).some(q => _slSeeZ(x, y) > q.z - 0.1 && slDist(q.h, x, y)[0] < r))); };
+function slLift(S, f){ const W = dsW(S), g = W && W.gs || 0, z = W && W.z, R = W && W.room; if(!g) return f(); W.z = z + g; if(R && R.top) W.room = Object.assign({}, R, {top:Math.max(1.2, W.sl && W.sl.gr.st.some(q => _slIn(q, W.x, W.y)) ? 99 : R.top - g)}); try{ return f(); } finally { W.z = z; W.room = R; } }
+const _slFree0 = dwWkFree; dwWkFree = window.dwWkFree = function(B, x, y, r){ const S = _slSee; return _slFree0(B, x, y, r) && !(S && dsW(S) && dsW(S).B === B && dsW(S).sl && (slHits(S, x, y, r, 1.5).length || _slSeeZ && slHeads(S).some(q => _slSeeZ(x, y) > q.z - 0.1 && slDist(q.h, x, y)[0] < r))); };
 // What is over the doors, for a camera that looks down from higher than their heads: [{h: 4 corners, z: the head}]
 let _slSeeZ = null;
-function slHeads(S){ const N = S.walk.sl; if(N.hd) return N.hd; const d = _dwWkFloor(S), X = _dwWkXf(S, d), L = []; try{ dwArchModel(d).O.forEach(oi => { const o = oi.o, r = oi.r, P = (s, v) => { const q = _dwaPt(r, s, v); return [X.X(q[0]), X.Y(q[1])]; }; if(o.k !== "win") L.push({h:[P(oi.s0, r.L), P(oi.s1, r.L), P(oi.s1, -r.R), P(oi.s0, -r.R)], z:(typeof dwAfDoorZ === "function" ? dwAfDoorZ(oi, d) : 0) + (Number(o.ht) > 0 ? Number(o.ht) : 2.1)}); }); }catch(e){ console.warn("solid", e); } return (N.hd = L); }
+function slHeads(S){ const N = dsW(S).sl; if(N.hd) return N.hd; const d = _dwWkFloor(S), X = _dwWkXf(S, d), L = []; try{ dwArchModel(d).O.forEach(oi => { const o = oi.o, r = oi.r, P = (s, v) => { const q = _dwaPt(r, s, v); return [X.X(q[0]), X.Y(q[1])]; }; if(o.k !== "win") L.push({h:[P(oi.s0, r.L), P(oi.s1, r.L), P(oi.s1, -r.R), P(oi.s0, -r.R)], z:(typeof dwAfDoorZ === "function" ? dwAfDoorZ(oi, d) : 0) + (Number(o.ht) > 0 ? Number(o.ht) : 2.1)}); }); }catch(e){ console.warn("solid", e); } return (N.hd = L); }
 function slSee(S, f){ const o = _slSee; _slSee = S; try{ return f(); } finally { _slSee = o; } }
 const _slMove0 = mwMove; mwMove = window.mwMove = function(S){ return slLift(S, () => _slMove0(S)); };
 const _slMwC0 = mwCam; mwCam = window.mwCam = function(S){
@@ -212,21 +212,21 @@ const _slMwC0 = mwCam; mwCam = window.mwCam = function(S){
   try{ return slLift(S, () => slSee(S, () => _slMwC0(S))); } finally { _slSeeZ = null; }
 };
 const _slPress0 = mwPress; mwPress = window.mwPress = function(S, p){ return slLift(S, () => _slPress0(S, p)); };
-const _slLook0 = _dwWkLook; _dwWkLook = function(B, x, y){ const S = _dw3; return S && S.walk && S.walk.B === B ? slSee(S, () => _slLook0(B, x, y)) : _slLook0(B, x, y); };
+const _slLook0 = _dwWkLook; _dwWkLook = function(B, x, y){ const S = _dw3; return S && dsW(S) && dsW(S).B === B ? slSee(S, () => _slLook0(B, x, y)) : _slLook0(B, x, y); };
 const _slStand0 = window.dvStand; dvStand = window.dvStand = function(id, k){ return _dw3 && _dw3.walk ? slSee(_dw3, () => _slStand0(id, k)) : _slStand0(id, k); };
 // What the drawing's cameras see: the person where the floor carries him or her
-const _slMan0 = _dcMan; _dcMan = function(S){ const m = _slMan0(S), W = S.walk; if(!m || !m.isObject3D || !W || !W.sl) return m; const P = {position:{set:(x, y, z) => { let h = 0; try{ h = Math.hypot(x - W.x, y - W.y) < 0.05 ? W.gs || 0 : slPrime(S, x, y) || 0; }catch(e){} m.position.set(x, y, z + h); }}, rotation:m.rotation}; Object.defineProperty(P, "visible", {get:() => m.visible, set:v => { m.visible = v; }}); return P; };
+const _slMan0 = _dcMan; _dcMan = function(S){ const m = _slMan0(S), W = dsW(S); if(!m || !m.isObject3D || !W || !W.sl) return m; const P = {position:{set:(x, y, z) => { let h = 0; try{ h = Math.hypot(x - W.x, y - W.y) < 0.05 ? W.gs || 0 : slPrime(S, x, y) || 0; }catch(e){} m.position.set(x, y, z + h); }}, rotation:m.rotation}; Object.defineProperty(P, "visible", {get:() => m.visible, set:v => { m.visible = v; }}); return P; };
 
 // ── The way through the rooms goes round things ─────────────────────────────
-const _slGrid0 = _dwWkGrid; _dwWkGrid = function(S){ const W = S.walk; if(W.G && W.G.sl) return W.G; if(!W.sl || W.sl.B !== W.B) slFloor(S); return (W.G = slGrid(S, _slGrid0(S))); };
+const _slGrid0 = _dwWkGrid; _dwWkGrid = function(S){ const W = dsW(S); if(W.G && W.G.sl) return W.G; if(!W.sl || W.sl.B !== W.B) slFloor(S); return (W.G = slGrid(S, _slGrid0(S))); };
 function slGrid(S, G){
-  const N = S.walk.sl, g = N.gr, n = G.nx * G.ny, c = G.c, ok = G.ok.slice(), H = g.any ? new Float32Array(n) : null, R = DW_SL.r + 0.02, lim = Math.max(0.25, c * 0.9), rows = (b, m, f) => { const i0 = Math.max(0, Math.floor((b[0] - m - G.x0) / c)), i1 = Math.min(G.nx - 1, Math.floor((b[2] + m - G.x0) / c)), j0 = Math.max(0, Math.floor((b[1] - m - G.y0) / c)), j1 = Math.min(G.ny - 1, Math.floor((b[3] + m - G.y0) / c)); for(let j = j0; j <= j1; j++) for(let i = i0; i <= i1; i++) f(j * G.nx + i, G.x0 + (i + 0.5) * c, G.y0 + (j + 0.5) * c); };
+  const N = dsW(S).sl, g = N.gr, n = G.nx * G.ny, c = G.c, ok = G.ok.slice(), H = g.any ? new Float32Array(n) : null, R = DW_SL.r + 0.02, lim = Math.max(0.25, c * 0.9), rows = (b, m, f) => { const i0 = Math.max(0, Math.floor((b[0] - m - G.x0) / c)), i1 = Math.min(G.nx - 1, Math.floor((b[2] + m - G.x0) / c)), j0 = Math.max(0, Math.floor((b[1] - m - G.y0) / c)), j1 = Math.min(G.ny - 1, Math.floor((b[3] + m - G.y0) / c)); for(let j = j0; j <= j1; j++) for(let i = i0; i <= i1; i++) f(j * G.nx + i, G.x0 + (i + 0.5) * c, G.y0 + (j + 0.5) * c); };
   N.L.forEach(q => { if(!q.mv) rows(q.b, R, (k, x, y) => { if(ok[k] && slDist(q.h, x, y)[0] < R) ok[k] = 0; }); }); if(c < 0.25) slLeafs(S).forEach(q => { const b = [Math.min(q.h[0][0], q.h[1][0]), Math.min(q.h[0][1], q.h[1][1]), Math.max(q.h[0][0], q.h[1][0]), Math.max(q.h[0][1], q.h[1][1])]; rows(b, 0.1, (k, x, y) => { if(ok[k] && slDist(q.h, x, y)[0] < 0.1) ok[k] = 0; }); });
   const lay = (k, x, y) => { if(!ok[k]) return; const h = slPrime(S, x, y); if(h == null) ok[k] = 0; else H[k] = h; }; if(H){ if(g.ou) rows([G.x0, G.y0, G.x0 + G.nx * c, G.y0 + G.ny * c], 0, lay); else g.bb.forEach(b => rows(b, 0.2, lay)); }
   // the parts that hang together, the largest first: a gap behind a counter is no place to be sent to
   const of = new Int32Array(n).fill(-1), sz = [], Q = new Int32Array(n), st = [1, -1, G.nx, -G.nx]; for(let k = 0; k < n; k++){ if(!ok[k] || of[k] >= 0) continue; const id = sz.length; let a = 0, b = 0; Q[b++] = k; of[k] = id; while(a < b){ const q = Q[a++], i = q % G.nx; for(let s = 0; s < 4; s++){ const w = q + st[s]; if(w < 0 || w >= n || (s === 0 && i === G.nx - 1) || (s === 1 && i === 0) || !ok[w] || of[w] >= 0 || (H && Math.abs(H[w] - H[q]) > lim)) continue; of[w] = id; Q[b++] = w; } } sz.push(b); }
   const big = sz.indexOf(Math.max(0, ...sz)), X = _dwWkXf(S, _dwWkFloor(S)), at = (x, y) => {
-    const k0 = G.at(x, y); if(k0 < 0) return -1; if(ok[k0] && of[k0] === big) return k0; let r = S.walk.R.find(q => _dwkIn(x, y, slRoom(q, X))); const P = r && slRoom(r, X), seen = new Set([k0]), L = [k0]; let any = ok[k0] ? k0 : -1;
+    const k0 = G.at(x, y); if(k0 < 0) return -1; if(ok[k0] && of[k0] === big) return k0; let r = dsW(S).R.find(q => _dwkIn(x, y, slRoom(q, X))); const P = r && slRoom(r, X), seen = new Set([k0]), L = [k0]; let any = ok[k0] ? k0 : -1;
     for(let i = 0; i < L.length && i < 6000; i++){ const q = L[i], e = q % G.nx; if(ok[q]){ if(of[q] === big) return q; if(any < 0 || sz[of[q]] > sz[of[any]]) any = q; } for(let s = 0; s < 4; s++){ const w = q + st[s]; if(w < 0 || w >= n || (s === 0 && e === G.nx - 1) || (s === 1 && e === 0) || !G.ok[w] || seen.has(w)) continue; if(P){ const p = G.P(w); if(!_dwkIn(p[0], p[1], P)) continue; } seen.add(w); L.push(w); } } return any; };
   return Object.assign({}, G, {ok, at, h:H, lim, sl:N, g0:G});
 }

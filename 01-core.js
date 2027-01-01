@@ -2656,7 +2656,7 @@ const APP_PARTS = {
       "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js",
       "62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","72-dwg-real.js","73-dwg-real-fx.js","74-dwg-real-dev.js","75-dwg-road.js","76-dwg-resize.js","77-dwg-bigfile.js","78-dwg-wallscan.js","79-dwg-cad-more.js","80-dwg-sheets.js","81-dwg-cad-devices.js","83-dwg-cad-floors.js","68-dwg-templates.js","69-dwg-building.js","70-dwg-stack.js","71-dwg-stack-out.js","84-dwg-outlets.js","85-dwg-traysteel.js","86-dwg-cords.js","87-dwg-sizes.js","88-dwg-onwall.js",
       "89-dwg-live.js","90-dwg-field.js","91-dwg-revs.js","92-dwg-walk.js","93-dwg-view3.js","94-dwg-show3.js","96-dwg-sim.js","97-dwg-sim-panel.js","98-dwg-sim-cctv.js",
-      "99-dwg-sim-air.js","100-dwg-sim-fire.js","101-dwg-sim-ids.js","102-dwg-sim-clim.js","103-dwg-sim-bms.js","104-dwg-sim-power.js","105-dwg-sim-light.js","106-dwg-sim-solar.js","107-dwg-sim-signal.js","108-dwg-sim-nurse.js","109-dwg-sim-cars.js","110-dwg-sim-drive.js","111-dwg-sim-earth.js","112-dwg-sim-grounds.js","113-dwg-cabway.js","114-dwg-sim-zeta.js","115-dwg-me.js","116-dwg-me-walk.js","117-dwg-cars.js","118-dwg-traffic.js","119-dwg-drive.js","120-dwg-instance.js","121-dwg-frame.js","122-dwg-surface.js","123-dwg-groom.js","124-dwg-lux.js","125-dwg-light.js","126-dwg-spline.js","127-dwg-film3d.js","128-dwg-model3d.js","129-dwg-figure.js","130-dwg-me-panel.js","131-dwg-bodies.js","132-dwg-trayplace.js","133-dwg-cabwork.js","134-dwg-fireloop.js","135-dwg-syscable.js","136-dwg-solid.js","137-dwg-raised.js","138-dwg-hidden.js","139-dwg-trench.js","140-dwg-rforder.js","141-dwg-slot.js","142-dwg-rframp.js","143-dwg-dcsuite.js","144-dwg-dcplan.js","145-dwg-feeds.js","146-dwg-roomdata.js","147-dwg-modular.js","148-dwg-dcreal.js","149-dwg-facenet.js","150-dwg-facefit.js","151-dwg-facetex.js","152-dwg-figreal.js","153-dwg-facephoto.js"]},
+      "99-dwg-sim-air.js","100-dwg-sim-fire.js","101-dwg-sim-ids.js","102-dwg-sim-clim.js","103-dwg-sim-bms.js","104-dwg-sim-power.js","105-dwg-sim-light.js","106-dwg-sim-solar.js","107-dwg-sim-signal.js","108-dwg-sim-nurse.js","109-dwg-sim-cars.js","110-dwg-sim-drive.js","111-dwg-sim-earth.js","112-dwg-sim-grounds.js","113-dwg-cabway.js","114-dwg-sim-zeta.js","115-dwg-me.js","116-dwg-me-walk.js","117-dwg-cars.js","118-dwg-traffic.js","119-dwg-drive.js","120-dwg-instance.js","121-dwg-frame.js","122-dwg-surface.js","123-dwg-groom.js","124-dwg-lux.js","125-dwg-light.js","126-dwg-spline.js","127-dwg-film3d.js","128-dwg-model3d.js","129-dwg-figure.js","130-dwg-me-panel.js","131-dwg-bodies.js","132-dwg-trayplace.js","133-dwg-cabwork.js","134-dwg-fireloop.js","135-dwg-syscable.js","136-dwg-solid.js","137-dwg-raised.js","138-dwg-hidden.js","139-dwg-trench.js","140-dwg-rforder.js","141-dwg-slot.js","142-dwg-rframp.js","143-dwg-dcsuite.js","144-dwg-dcplan.js","145-dwg-feeds.js","146-dwg-roomdata.js","147-dwg-modular.js","148-dwg-dcreal.js","149-dwg-facenet.js","150-dwg-facefit.js","151-dwg-facetex.js","152-dwg-figreal.js","153-dwg-facephoto.js","154-dwg-dcadd.js","155-dwg-ceilings.js","156-dwg-heights.js","157-dwg-sitegeo.js","158-dwg-sitephoto.js","159-dwg-try3d.js","160-dwg-calm3d.js","161-dwg-sitevideo.js"]},
   exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
     entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
@@ -2966,6 +2966,27 @@ if(!window._fabWired){
   }, true);
   document.addEventListener("keydown", e => { if(e.key === "Escape") document.body.classList.remove("fab-open"); });
 }
+// v382: a long press with a finger or a pen never raises the browser's own menu (Back, Reload, Download, Print, Translate…).
+// The style sheet had said so since v214, and phones kept to it; on tablets Chrome opens the menu of its computer version
+// all the same. What stays: the menu of a field one types in (paste), and of the very words that may be copied, where the
+// finger is on them and not beside them. Links, pictures and drawings have a menu of their own in the browser: none of it
+// either. The right button of a mouse works as it always did, and so does the menu key of a keyboard.
+const _MENU_FIELD = 'textarea, [contenteditable=""], [contenteditable="true"], input:not([type]), input[type=text], input[type=search], input[type=tel], input[type=url], input[type=email], input[type=number], input[type=password]';
+function menuOnText(doc, x, y){      // is there a letter under the finger?
+  try{ let n = null, o = 0; if(doc.caretPositionFromPoint){ const c = doc.caretPositionFromPoint(x, y); if(c){ n = c.offsetNode; o = c.offset; } } else if(doc.caretRangeFromPoint){ const c = doc.caretRangeFromPoint(x, y); if(c){ n = c.startContainer; o = c.startOffset; } } if(!n || n.nodeType !== 3 || !String(n.data).trim()) return false; const r = doc.createRange(); r.setStart(n, Math.max(0, o - 1)); r.setEnd(n, Math.min(n.data.length, o + 1)); return [...r.getClientRects()].some(b => x > b.left - 14 && x < b.right + 14 && y > b.top - 8 && y < b.bottom + 8); }catch(e){ return false; }
+}
+function menuStays(t, x, y){
+  if(t && t.nodeType === 3) t = t.parentElement; if(!t || !t.closest) return false; if(t.closest(_MENU_FIELD)) return true; if(t.closest("a[href], img, picture, video, canvas, svg, button, label, select, summary")) return false;
+  const doc = t.ownerDocument, v = doc.defaultView, sel = v && v.getSelection && v.getSelection(); if(sel && !sel.isCollapsed && sel.containsNode && sel.containsNode(t, true)) return true;      // words already marked: their menu copies them
+  const q = v && v.getComputedStyle ? v.getComputedStyle(t) : null, us = q ? q.userSelect || q.webkitUserSelect || "" : ""; return us !== "none" && menuOnText(doc, x, y);
+}
+function menuGuard(doc){
+  if(!doc || doc._menuGuard) return; doc._menuGuard = true; let how = "", at = 0; const note = e => { how = e.pointerType || (e.type === "touchstart" ? "touch" : ""); at = Date.now(); }; doc.addEventListener("pointerdown", note, {capture:true, passive:true}); doc.addEventListener("touchstart", note, {capture:true, passive:true});
+  doc.addEventListener("contextmenu", e => { const k = e.pointerType || (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents ? "touch" : "") || (Date.now() - at < 4000 ? how : ""); if((k === "touch" || k === "pen") && !menuStays(e.target, e.clientX, e.clientY)) e.preventDefault(); }, true);
+  // nor does a long press lift a link or a picture off the page to drag it
+  doc.addEventListener("dragstart", e => { const t = e.target; if((how === "touch" || how === "pen") && t && t.closest && t.closest("a[href], img") && !t.closest('[draggable="true"]')) e.preventDefault(); }, true);
+}
+Object.assign(window, {menuGuard, menuStays, menuOnText}); menuGuard(document);
 // v282: on a phone a wide table reads as cards \u2014 each row a card, each cell
 // labelled with its column's name. The names are copied from the header once
 // per paint; CSS does the rest, at 600px and below only. A row that spans the

@@ -74,7 +74,7 @@ function dwLtMap(S){
 const _dwLtMem = new Map();
 function _dwLtMapOf(d){ const M = dwLgMap(d, {pl:0, max:260}); if(!M) return null; const k = d.id; if(_dwLtMem.size > 20) _dwLtMem.clear(); _dwLtMem.set(k, M); return M; }
 // Every lamp in scene metres; of a building cut open, those of the part that stays
-function _dwLtLamps(S){ const o = [], P = dvS(S).pl, v = new THREE.Vector3(), F = S.walk && S.sm && S.sm.f, on = F ? F.lt && F.lt.by || new Map() : null; _dwLtFloors(S).forEach(f => dwLgLamps(f.d).forEach(l => { if(on && !((on.get(l.it.id) || {}).lv > 0)) return;      // while one walks: those that are switched on (105)
+function _dwLtLamps(S){ const o = [], P = dvS(S).pl, v = new THREE.Vector3(), F = dsW(S) && S.sm && S.sm.f, W = S.walk, on = F ? F.lt && F.lt.by || new Map() : null; _dwLtFloors(S).forEach(f => dwLgLamps(f.d).forEach(l => { if(on && (W || f.d === F.d) && !((on.get(l.it.id) || {}).lv > 0)) return;      // while one walks: those that are switched on (105)
     const q = {x:l.x + f.ox, y:l.y + f.oy, z:l.h + f.z, z0:f.z, l}; if(!P || P.distanceToPoint(v.set(q.x, q.y, q.z)) > 0) o.push(q); })); return o; }
 
 // ── Rings of light and beams ────────────────────────────────────────────────

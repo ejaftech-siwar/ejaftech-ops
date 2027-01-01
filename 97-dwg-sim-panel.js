@@ -63,7 +63,7 @@ function dsRun(S, still){
   F.R = R; ev.forEach(e => dsLog(S, e[0].id, `${e[0].name}: ${e[1]}`, e[2])); M.ev = ev;
   F.glow.forEach((L, id) => { const s = R.st["I:" + id], off = _dsDead(s); if(typeof ltGlow === "function" && ltGlow(F, id)) return; L.forEach(t => dsHide(t, off)); });      // the lamps: 105
   F.doors.forEach(D => { if(!D.acs || !D.lock) return; const p = dsPowered(S, D); if(!p && dsSafe(D) && !D.rel) D.rel = "power"; else if(p && D.rel === "power"){ D.rel = ""; if(D.to > 0 && !D.hold) dsMove(S, D, 0); } });
-  M.dark = !!(M.city && !_dsGen(S)); dsPaint(S); dsCardUp(S); if(!S.walk.raf) _dw3Need();
+  M.dark = !!(M.city && !_dsGen(S)); dsPaint(S); dsCardUp(S); if(!dsW(S).raf) _dw3Need();
 }
 function _dsPortOff(S, n){ const M = S.sm; if(!M.pd.size || !n.it || n.E) return false; if(n._pt === undefined){ n._pt = ""; M.f.use.forEach((it, k) => { if(it === n.it) n._pt = k; }); } return !!n._pt && M.pd.has(n._pt); }
 function dsXfer(S, n, to, ev, why){ const x = dsX(S, n), t = Date.now(), A = i => "source " + "AB"[i]; x.cur = to; x.rt = 0; x.hist = x.hist.filter(q => t - q < 3e5).concat(t); ev.push([n, `${why === "lost" ? `${A(1 - to)} is lost, moved to` : why === "back" ? "back to the preferred" : "moved by hand to"} ${A(to)} within a quarter of a cycle`, why === "lost" ? "warn" : "ok"]); if(x.hist.length >= 5 && x.re){ x.re = false; ev.push([n, "5 transfers in 5 minutes, the automatic return is switched off", "warn"]); } }
@@ -103,10 +103,10 @@ function dsPwTick(S, dt){
   });
   if(ch) dsRun(S); if((M.n = (M.n || 0) + 1) % 8 === 0){ const L = dsBuzz(S); if(L) _dsBeep(S, L); } dsPnUp(S);
 }
-function _dsNear(S, it){ const X = S.sm.f.X; return Math.hypot(X.X(Number(it.x)) - S.walk.x, X.Y(Number(it.y)) - S.walk.y) < 8; }
+function _dsNear(S, it){ const X = S.sm.f.X; return dyEar(S, X.X(Number(it.x)), X.Y(Number(it.y))) < 8; }
 const _dsSig = L => L.map(a => a[0]).join("|");
 function dsBuzz(S){
-  const M = S.sm, F = M.f; let k = ""; F.doors.forEach(D => { if(!D.acs || !(D.forced || D.al)) return; const c = dsCtl(S, D), L = dsAcAl(S, D.ctl || ""); if(c.sil !== _dsSig(L) && Math.hypot(D.x - S.walk.x, D.y - S.walk.y) < 12) k = "door"; });
+  const M = S.sm, F = M.f; let k = ""; F.doors.forEach(D => { if(!D.acs || !(D.forced || D.al)) return; const c = dsCtl(S, D), L = dsAcAl(S, D.ctl || ""); if(c.sil !== _dsSig(L) && dyEar(S, D.x, D.y) < 12) k = "door"; });
   F.W.list.forEach(n => { if(k || n.hide || !n.it) return; let L = null, o = null; if(n.role === "ups"){ o = dsU(S, n); L = dsUAl(S, n); } else if(!n.E && n.it.k === "dc_sts" && n._s.length > 1){ o = dsX(S, n); L = dsXAl(S, n); } if(L && L.length && o.sil !== _dsSig(L) && ((M.pn && M.pn.id === n.id) || _dsNear(S, n.it))) k = "buz"; }); return k;
 }
 
@@ -193,7 +193,7 @@ function dsPnEpo(S, it){
 // Which panel a node or a device has
 function dsPnOf(S, id){ const F = S.sm.f, n = F.W && F.W.N[id], it = n ? n.it : (F.d.items || []).find(q => "I:" + q.id === id); if(!it) return null; if(!n) return it.k === "dc_epo" ? () => dsPnEpo(S, it) : null; return n.role === "ups" ? () => dsPnU(S, n) : n.role === "sw" ? () => dsPnSw(S, n) : n.E ? null : it.k === "acs_ctrl" ? () => dsPnAc(S, n) : it.k === "dc_sts" ? () => dsPnX(S, n) : it.k === "dc_pdu" ? () => dsPnPdu(S, n) : it.k === "dc_epo" ? () => dsPnEpo(S, it) : null; }
 window.dsPnOpen = function(id){
-  const S = _dw3, M = S && S.sm; if(!M || !M.f || !S.walk || S.walk.mr || !dsPnOf(S, id)) return; dvCardShut(); dsPnShut(); M.pn = {id, tab:"", q:""}; const el = document.createElement("div"); el.id = "dsPnl"; el.className = "v3-pn"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Panel"); el.innerHTML = `<div class="v3-ph"><div id="dsPh"></div><button type="button" class="v3-x" aria-label="Close" onclick="dsPnShut()">\u2715</button><div class="v3-ev" id="dsPm"></div></div><div class="v3-pf"><div class="v3-ld" id="dsPl"></div><div class="v3-al" id="dsPa"></div><div class="v3-sc" id="dsPs"></div></div><div class="v3-tb" id="dsPt" role="tablist"></div><div class="v3-pb" id="dsPb"></div>`; document.getElementById("dw3st").appendChild(el); dsPnUp(S);
+  const S = _dw3, M = S && S.sm; if(!M || !M.f || !dsW(S) || dsW(S).mr || !dsPnOf(S, id)) return; dvCardShut(); dsPnShut(); M.pn = {id, tab:"", q:""}; const el = document.createElement("div"); el.id = "dsPnl"; el.className = "v3-pn"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Panel"); el.innerHTML = `<div class="v3-ph"><div id="dsPh"></div><button type="button" class="v3-x" aria-label="Close" onclick="dsPnShut()">\u2715</button><div class="v3-ev" id="dsPm"></div></div><div class="v3-pf"><div class="v3-ld" id="dsPl"></div><div class="v3-al" id="dsPa"></div><div class="v3-sc" id="dsPs"></div></div><div class="v3-tb" id="dsPt" role="tablist"></div><div class="v3-pb" id="dsPb"></div>`; document.getElementById("dw3st").appendChild(el); dsPnUp(S);
 };
 window.dsPnShut = function(){ const el = document.getElementById("dsPnl"); if(el) el.remove(); if(_dw3 && _dw3.sm) _dw3.sm.pn = null; };
 // Only what changed is written again, so a button is not lost under the finger
@@ -205,7 +205,7 @@ function dsPnSt(S, id){ const n = S.sm.f.W && S.sm.f.W.N[id]; return !n ? null :
 
 // ── What the buttons of a panel do ──────────────────────────────────────────
 window.dsPn = function(act, x){
-  const S = _dw3, M = S && S.sm, P = M && M.pn; if(!P || !S.walk || !M.f) return; const F = M.f, n = F.W && F.W.N[P.id], it = n ? n.it : F.d.items.find(q => "I:" + q.id === P.id), o = dsPnSt(S, P.id), nm = n ? n.name : it.tag || "", now = Date.now(); M.ver++;
+  const S = _dw3, M = S && S.sm, P = M && M.pn; if(!P || !dsW(S) || !M.f) return; const F = M.f, n = F.W && F.W.N[P.id], it = n ? n.it : F.d.items.find(q => "I:" + q.id === P.id), o = dsPnSt(S, P.id), nm = n ? n.name : it.tag || "", now = Date.now(); M.ver++;
   const say = (t, c, quiet) => { dsLog(S, P.id, `${nm}: ${t}`, c); if(!quiet) dsSay(S, `${nm}: ${t}`, c); }, no = t => { _dsBeep(S, "no"); say(t, "warn"); }, run = (t, c) => { _dsBeep(S, "clack"); if(t) say(t, c); dsRun(S); const e = (M.ev || []).find(q => q[0] === n) || (M.ev || [])[0]; if(e) dsSay(S, `${t ? `${nm}: ${t}. ` : ""}${e[0].name}: ${e[1]}`, e[2]); };
   if(act === "tab"){ P.tab = x; const b = document.getElementById("dsPb"); if(b) b.scrollTop = 0; } else if(act === "q") P.q = x; else if(act === "sil"){ const X = dsPnOf(S, P.id)(); o.sil = _dsSig(X.al); say("buzzer silenced", "", true); }
   else if(act === "lamp"){ o.lamp = now + 3600; _dsBeep(S, "buz"); say("test of lights and buzzer", "", true); } else if(act === "mains"){ const w = M.cut.has(P.id); if(w) M.cut.delete(P.id); else M.cut.add(P.id); run(w ? "supply is back" : "supply cut", w ? "ok" : "warn"); } else if(act === "pow") dsFail(S, P.id, nm); else if(act === "epo"){ P.q = ""; dsEpo(S, it); }

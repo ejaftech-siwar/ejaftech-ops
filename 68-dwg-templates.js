@@ -911,7 +911,7 @@ function _tpPlan(c, f){
     if(!f.roof && !r.K.void && !r.K.lift && !r.K.stair){ if(!r.K.hall) q.h = _tpC(Math.min(3.0, f.h - o.st - 0.35)); if(r.K.cl && !r.nofx || r.K.cl && r.teller) q.cl = r.K.cl; if(r.k === "park" || r.k === "ramp") delete q.h; }
     if(r.K.hall){ q.rf = "sand"; q.rs = "gable"; q.rt = 80; q.fsp = Math.round(c.o.bay * 10) / 10; }
     else if(c.tot === 1 && T.plan !== "hall" || T.plan === "hall" && f.last && !r.K.hall) q.rf = "slab";
-    if(r.sk){ q.use = r.use; q._sk = r.sk; if(r.hc) q.h = r.hc; if(r.cl != null){ if(r.cl) q.cl = r.cl; else delete q.cl; } }      // v380
+    if(r.sk){ q.use = r.use; q._sk = r.sk; if(r.hc) q.h = r.hc; if(r.cl != null){ if(r.cl) q.cl = r.cl; else delete q.cl; } if(r.spr && typeof ceOfPlan === "function") ceOfPlan(q, r.spr); }      // v380
     return q;
   });
   // ── the objects at their real size ──
