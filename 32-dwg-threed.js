@@ -449,7 +449,7 @@ function _dw3Devices(root, X, Y, mat){
   };
   (d.items || []).forEach(it => {
     let rz = 0; try{ rz = typeof dwOnRoofZ === "function" ? dwOnRoofZ(it, d) || 0 : 0; }catch(e){ rz = 0; }
-    const n0 = root.children.length;
+    const n0 = root.children.length, up = typeof ceUp === "function" && !(rz > 0) ? ceUp(it, d) : 0; if(up > 0){ if(dwHdOn(S) || ceT(d, dwRoomOfPt(d, Number(it.x), Number(it.y)))){ one(it, 0); for(let i = n0; i < root.children.length; i++) root.children[i].position.z += up; } return; }      // v382: what hangs over a false ceiling (155)
     if(one(it, rz) === true || !(rz > 0)) return;
     for(let i = n0; i < root.children.length; i++) root.children[i].position.z += rz;
   });

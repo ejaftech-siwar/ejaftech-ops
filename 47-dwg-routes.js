@@ -492,7 +492,7 @@ function _dw3RtEndZ(it, ceilOf){
   if(K.rack && dwEnZ(it)) return dwEnZ(it)[1] - 0.02;
   if(K.rack) return (Number(p.u) || 42) * 0.0445 + 0.1;
   if(/^ugr_/.test(k)) return 0.03;
-  if(typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(k)) return ceilOf(Number(it.x) || 0, Number(it.y) || 0) - 0.06;
+  if(typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(k)) return ceilOf(Number(it.x) || 0, Number(it.y) || 0) + (typeof ceUp === "function" && _dw3 && _dw3.d ? ceUp(it, _dw3.d) : 0) - 0.06;
   if(K.cam) return Number(p.h) > 0 ? Number(p.h) : 3;
   if(K.door){      // v353: to the head of the door, where the lock and the transfer are; it hung in the middle of the doorway
     const d = typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null, o = p.host && d ? (d.opens || []).find(q => q.id === p.host) : null; return (o && Number(o.ht) > 0 ? Number(o.ht) : 2.1) + 0.08;
