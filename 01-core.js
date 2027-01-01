@@ -1829,6 +1829,121 @@ function _digitsAscii(s){
     try{ document.execCommand("insertText", false, _digitsAscii(e.data)); }catch(_){}
   }, true);
 })();
+
+// v383: a field reports its value when it is left, and many windows draw
+// themselves anew at that moment. On a phone a field is left by the tap on the
+// next thing: the browser reports the value between the press and the release of
+// that tap, the window is drawn anew, the button under the finger is gone, and
+// the tap does nothing. The same way the next field loses the cursor before one
+// letter is in it. Three things put that right:
+//   uiHeld(f)     for a window that draws itself: true while a press is under
+//                 way; f then runs as soon as the press has done its work
+//   uiPatch(e, h) puts the text h into e by changing only what is different. What
+//                 stays is the same element: the field in use keeps its cursor and
+//                 the keyboard, a list that is open stays open, pictures do not blink
+//   and for every window that is still drawn as a whole: a button or a field that
+//                 went away under the finger is looked for again, and gets the tap
+const _uiPr = {on:false, q:new Set(), t:0};
+function uiHeld(f){
+  if(!_uiPr.on){ _uiPr.q.delete(f); return false; }
+  _uiPr.q.add(f); clearTimeout(_uiPr.t); _uiPr.t = setTimeout(_uiGo, 1200);
+  return true;
+}
+function _uiGo(){
+  _uiPr.on = false; clearTimeout(_uiPr.t);
+  const L = [..._uiPr.q]; _uiPr.q.clear();
+  L.forEach(f => { try{ f(); }catch(e){ console.warn("drawing after a press:", e); } });
+}
+// What an element is known by among those beside it: its id, or what it does
+function _ptKey(n){
+  if(n.nodeType !== 1) return "";
+  if(n.id) return "#" + n.id;
+  const d = n.getAttribute("data-k") || n.getAttribute("data-ph"); if(d) return "=" + d;
+  const c = n.tagName === "LABEL" ? n.querySelector("input,select,textarea") : n, h = c && (c.getAttribute("onchange") || c.getAttribute("onclick") || c.getAttribute("oninput"));
+  return h ? n.tagName + h : "";
+}
+const _ptCls = n => (n.getAttribute("class") || "").split(" ")[0];
+function _ptSame(a, b){
+  if(a.nodeType !== b.nodeType) return false;
+  if(a.nodeType !== 1) return true;
+  return a.tagName === b.tagName && _ptCls(a) === _ptCls(b) && a.getAttribute("type") === b.getAttribute("type") && (a.tagName.toLowerCase() !== "svg" || a.outerHTML === b.outerHTML);
+}
+function _ptNode(a, b){
+  if(a.nodeType !== 1){ if(a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  const T = a.tagName; if(T.toLowerCase() === "svg") return;
+  for(const t of [...b.attributes]) if(a.getAttribute(t.name) !== t.value && !(T === "DETAILS" && t.name === "open")) a.setAttribute(t.name, t.value);
+  for(const t of [...a.attributes]) if(!b.hasAttribute(t.name) && !(T === "DETAILS" && t.name === "open") && !(t.name === "style" && a.hasAttribute("data-f"))) a.removeAttribute(t.name);      // data-f: a picture that was put in afterwards
+  if(T === "SELECT"){ const v = b.value; if(a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; if(a.value !== v) a.value = v; return; }
+  if(T === "INPUT"){
+    if(a.type === "checkbox" || a.type === "radio") a.checked = b.checked;
+    else if(a.type !== "file" && a !== document.activeElement && a.value !== b.value) a.value = b.value;
+    return;
+  }
+  if(T === "TEXTAREA"){ if(a !== document.activeElement && a.value !== b.value) a.value = b.value; return; }
+  _ptKids(a, b);
+}
+function _ptKids(a, b){
+  const A = [...a.childNodes], used = new Set(), by = new Map(), hot = document.activeElement; let n = new Map(), at = 0;
+  const key = q => { const k = _ptKey(q); if(!k) return ""; const i = (n.get(k) || 0) + 1; n.set(k, i); return k + "\u0001" + i; };
+  A.forEach(q => { const k = key(q); if(k) by.set(k, q); }); n = new Map();
+  const L = [...b.childNodes].map(q => {
+    const k = key(q); let m = null;
+    if(k) m = by.get(k) || null;
+    else for(let i = at; i < A.length; i++) if(!used.has(A[i]) && !_ptKey(A[i]) && _ptSame(A[i], q)){ m = A[i]; at = i + 1; break; }
+    if(!m || !_ptSame(m, q)) return q;
+    used.add(m); _ptNode(m, q); return m;
+  });
+  A.forEach(q => { if(!used.has(q)) a.removeChild(q); });
+  // Into their order. The one that holds the field in use is never lifted out: that would close the keyboard
+  const h = hot ? L.findIndex(q => used.has(q) && q.nodeType === 1 && q.contains(hot)) : -1; let p = a.firstChild;
+  L.forEach((q, i) => {
+    if(i === h) while(p && p !== q){ const z = p; p = p.nextSibling; a.appendChild(z); }
+    if(p === q) p = p.nextSibling; else a.insertBefore(q, p);
+  });
+}
+function uiPatch(el, html){ const b = el.cloneNode(false); b.innerHTML = html; _ptKids(el, b); }
+(function(){
+  if(typeof window === "undefined" || !window.addEventListener || typeof document === "undefined" || !document.querySelectorAll) return;
+  const CT = "button,a,input,select,textarea,summary,label,[onclick]", isF = e => !!e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/^(button|submit|checkbox|radio|file|range|color)$/.test(e.type || "");
+  const does = e => ["onclick", "onchange", "oninput"].map(a => e.getAttribute(a) || "").join("\u0001"), says = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) ? e.placeholder || "" : e.textContent.trim().slice(0, 80);
+  const like = (a, b, w) => a.id === b.id && (a.name || "") === (b.name || "") && (a.type || "") === (b.type || "") && does(a) === does(b) && (!w || says(a) === says(b)), all = e => [...document.querySelectorAll(e.tagName)];
+  const fn = e => (/^\s*([\w$.]+)\(/.exec(e.getAttribute("onclick") || "") || [])[1] || "";
+  // The same button or field in the window as it is drawn now; x, y: where the finger was
+  const twin = (e, x, y) => {
+    const has = !!(e.id || does(e).length > 2 || says(e)); if(!has) return null;
+    let L = all(e).filter(q => like(q, e, true)); if(!L.length && does(e).length > 2) L = all(e).filter(q => like(q, e, false));
+    if(!L.length && fn(e) && says(e)){ L = all(e).filter(q => fn(q) === fn(e) && says(q) === says(e)); if(L.length !== 1) return null; }      // the same step, with a figure in it that has changed
+    L = L.filter(q => !q.disabled && q.getClientRects().length); if(L.length < 2 || x == null) return L[0] || null;
+    const far = q => { const r = q.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y); }; return L.sort((a, b) => far(a) - far(b))[0];
+  };
+  const into = t => { try{ t.focus({preventScroll:true}); }catch(_){} if(t.tagName === "SELECT") try{ t.showPicker(); }catch(_){} };
+  let P = null;
+  window.addEventListener("mousedown", e => {
+    P = null; if(e.button) return; _uiPr.on = true;
+    const t = e.target && e.target.closest && e.target.closest(CT), a = document.activeElement;
+    if(t && a && a !== t && isF(a) && !t.contains(a)) P = {t, a, x:e.clientX, y:e.clientY, c:false, g:false};
+  }, true);
+  window.addEventListener("change", e => { if(P && e.target === P.a) P.g = true; }, true);
+  window.addEventListener("click", e => { _uiPr.on = false; if(P && e.target !== document.body && e.target.closest && e.target.closest(CT)) P.c = true; }, true);
+  window.addEventListener("mouseup", () => {
+    const p = P;
+    setTimeout(() => {
+      if(P === p) P = null; _uiGo();
+      if(!p || !p.g || p.c || p.t.isConnected) return;
+      const t = twin(p.t, p.x, p.y); if(!t) return;
+      if(isF(t)){ if(document.activeElement !== t) into(t); }
+      else if(!/\b(delete|remove|clear)\b|^[\u00D7\u2715\u2716]$/i.test(says(t) + " " + (t.getAttribute("aria-label") || ""))) t.click();      // what takes something away waits for a tap of its own
+    }, 0);
+  }, true);
+  // From field to field by the keyboard (Next, Tab): the field one goes to went away with the window that was drawn anew
+  window.addEventListener("focusin", e => {
+    const a = e.target; if(!isF(a) || a._uiNext) return; a._uiNext = true;
+    a.addEventListener("blur", b => {
+      const t = b.relatedTarget; if(a.isConnected || !t || t.isConnected || !isF(t)) return;
+      setTimeout(() => { const n = document.activeElement; if(n && n !== document.body) return; const q = twin(t); if(q) into(q); }, 0);
+    });
+  }, true);
+})();
 function projectList(r){
   if(!r) return [];
   if(Array.isArray(r.projects) && r.projects.length)

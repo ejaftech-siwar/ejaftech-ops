@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v382';
+const CACHE = 'ejaftech-v383';
+// v383: a tap on the next button or field right after typing is never lost (01), and the plan from photos is easier to fill in (158, 161)
 // v382: racks and modular data centres on any plan (154), the ceiling of each room and tiles lifted out (155), heights of rooms and buildings (156), a plan from labelled photos, a video and typed measures (157, 158, 161), the systems tried from the general view (159), a calm camera, sky and colours (160): all load with the drawing editor; a long press raises no menu of the browser (01, 02)
 // v381: the face of the figure made on the phone from the person's own photos (149 to 151, 153; its nets in models/face.bin, kept like the figure once they were needed); light and shade, hands, arms and sleeves of the figure (152). They load with the drawing editor
 // v380: buildings with any number of data centres and power rooms (143, 144), the two sources of every rack (145), the data of a room (146), modular data centres (147), data centres in 3D (148): all load with the drawing editor; more choices for the figure (129)
@@ -164,7 +165,7 @@ const FILES = /*files*/{
   "report.html":["06332f92829687c1bf5e35509453a1c5",1341],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["7f199f98a0540f32672142b359bc4c06",345228],
+  "app.css":["27ff634c08f7468c48336affd107b45a",347684],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -172,7 +173,7 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["286f0a33cfcec35f3445440a4dea657d",357717],
+  "min/01-core.js":["755dbd6ce6a95a04a8eda1471bd268ed",362783],
   "min/02-report-engine.js":["9c8edcf6a76598f8077a7712fcc7b99a",140184],
   "min/03-dashboard-logs.js":["89f116d1d517a3a00a2b5fab208610d5",228869],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],
@@ -183,7 +184,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["865a5c4d377094753b5e6991162ca40d",65914],
   "min/10-integrations.js":["adfb1f61225f870248be31c1278b9404",61252],
   "min/11-settings.js":["cb5fa7cf770c7736ef437f90b1fae818",74033],
-  "min/12-exports.js":["e11a246e9ff93728c24c4ee303c265ba",187755],
+  "min/12-exports.js":["5bbaf24559d9ee48b57fae5632f25f2d",187755],
   "min/13-fieldops.js":["0b99d88b0b4912c665476321db380980",53018],
   "min/14-finance.js":["72cb0389956bb916454275bd3b58e5e8",107615],
   "min/15-invoicing.js":["625e63449f51e30f5a3a65d6f6ed98a2",39013],
@@ -202,7 +203,7 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["743e0bc8401a6b055b9935ddd40589ed",74418],
+  "min/67-home.js":["60fee0daa6abb84907ee342f1fbf74f7",75059],
   "min/28-dwg-editor.js":["9a3bb2fd9412b6320848b18019178a2f",129397],
   "min/29-dwg-export.js":["7ab9aab7bb0ae51946ab023a91d3f26d",78483],
   "min/30-dwg-arch.js":["ac5318c4c084d1924bc872c83ecbac2a",43768],
@@ -326,10 +327,10 @@ const FILES = /*files*/{
   "min/155-dwg-ceilings.js":["5b29f4a8ce75af05fa37f74979222361",29968],
   "min/156-dwg-heights.js":["821ff774da4cfc338c931fe932f0561a",20389],
   "min/157-dwg-sitegeo.js":["32673100ad5efbbfc72cb83ef909aaf1",24383],
-  "min/158-dwg-sitephoto.js":["9f692ffddc9b07b59db2947cfe1206a5",61132],
+  "min/158-dwg-sitephoto.js":["445c3d15f53ef910fcabb6af803a8255",68797],
   "min/159-dwg-try3d.js":["efc25d9dcd25cbd42c132fa752d67e04",14933],
   "min/160-dwg-calm3d.js":["93122f17fa563c47caf40ed288435f72",8967],
-  "min/161-dwg-sitevideo.js":["f733968a37d78150c4f7854fedcd6885",22136],
+  "min/161-dwg-sitevideo.js":["5293aa26f53efa8dd04dc5647775a763",22425],
   "min/48-qhse.js":["1a6a90f843eef0da21c8cb7b819fe409",75883],
   "min/49-qhse-pack.js":["31f6a6ac113f2c27d0f730e0915356fd",34437],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],

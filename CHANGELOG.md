@@ -19,6 +19,39 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v383 — 2027-01-01
+Built on v382. No new rule, no new APK, no new file of the app.
+
+### Why
+The first try of v382 on a phone: in "Plan from photos" the names and the measures could not be set, pressing did nothing. Two faults stood behind it, and the second was in many more windows than this one.
+
+### 1. The tap after typing (01)
+- **What happened.** On a phone a field reports its value when the next thing is tapped, in the middle of that tap. Many windows draw themselves anew when a value changes: the button under the finger was replaced by another one, and the tap was lost. The same way the next field lost the cursor and the keyboard closed.
+- **How far it went.** A real browser with a real finger now types a value in each field of every window and taps the next field or button (see Checks). In v382, 223 of 349 such taps did nothing: in the plan from photos, heights, room data, feeds of the racks, ramps and steps of a raised floor, its order list, the panel of a device, a tray, a room, and the hours of overtime in Finance.
+- **Now** the button or the field is found again in the window as it stands after the change, and gets the tap. A button that deletes, removes or clears is never tapped for somebody: it waits for a tap of its own.
+- The plan from photos does it from the ground up: it is not drawn while a finger is down, and only what is different is changed, so the cursor, the keyboard, an open list and the place on the page stay (`uiHeld`, `uiPatch`).
+
+### 2. Plan from photos, the first time one sees it (158, 161)
+- **Names to tap.** Each photo asks "Which room is it?" with the rooms there are, then the usual names; typing is there as before. The name of a room with one photo can be corrected on the photo; "Another room" moves the photo.
+- **No silent button.** The wall can be said before the room, it is kept and the card says what comes next. A step that still lacks something says what, and opens its field.
+- **The measures stand over the photos.** Width, length and height of each room are three fields above its photos, the same on its card and in step 3, where the plan asks for what a room still lacks. "Type the measures" on a photo leads there. "Next" on the keyboard goes from one to the other.
+- **A photo that cannot be measured** because no whole wall is in it says so and leads to typing. Corners that nobody has set give no length any more. A photo taken too much from the side says how far out its length may be.
+- "Use it" takes the length by the height that was typed last. "Draw the plan" counts a measure typed just before it.
+- Arabic figures with the Arabic decimal sign or the Arabic comma are read. A width or length of 100 or more is taken, with a word that measures are in metres.
+- What is being typed counts also when one leaves by the phone's Back.
+- Several photos added at once no longer get the room of the photo before; a single one still does.
+- "Every measure is there" is not said while a room is left out of the plan.
+
+### Checks
+- `tests/checks-v383.cjs`, 17 checks. **The audit did not run `tests/checks-v382.cjs`** (it had to be started by hand, and passed then); it does now, and a check makes sure that no file of checks is left out again.
+- `tests/browser-test.mjs`: from three photos to the drawing with real fingers and a real keyboard, in Arabic too.
+- `tests/tools/tap-through.cjs`, places `tap` (windows), `tob` (panels) and `apt` (the other tabs): a value is typed, then a real finger on the next field and on the next button, and the key for the next field. They run in the tour on GitHub. The line in `tap-through.js` that had kept the saving of files out of the tour since v382 is put right.
+
+### Known limits
+- Not tried on a real phone yet, and not with photos of a real site. The keyboard of a phone is not part of the test: there its window gets shorter while one types.
+- The names to tap are in English; a name typed in Arabic is offered for the next photos.
+- In windows other than the plan from photos the keyboard may blink between two fields.
+
 ## v382 — 2027-01-01
 Built on v381. No new rule, no new APK. Eight new modules, 154 to 161, loaded with the drawing editor. Nothing new is fetched from anywhere and no service is asked.
 

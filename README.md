@@ -4,7 +4,9 @@ EjafTech Operation Department Track
 Girêk — the EJAF Technology field-operations app (installable web app).
 
 ## What is in this folder
-- `01-core.js` … `40-dwg-dwgread.js` — the readable source of every screen and report
+- `01-core.js` … `40-dwg-dwgread.js` — the readable source of every screen and report. In `01`, since v383: `uiPatch(e, html)` changes in a window only what is different,
+  so that the field in use keeps its cursor and the keyboard; `uiHeld(draw)` puts off the drawing while a button is pressed; and a button or field that a window drew anew
+  under the finger gets its tap all the same
   (27–29: ELV drawings — core and import, the editor, and the exports;
   30–32: the building — walls, doors, windows, rooms, dimensions and grid
   (30 geometry, 31 the Build tools), and the 3D view (32), since v293;
@@ -132,10 +134,12 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v380.cjs` checks buildings with data centres and power rooms, the feeds of the racks and their sources, the data of a room, every model of a modular data centre on the plan and in 3D (needs three.js too), and the new choices of the figure.
   `tests/checks-v381.cjs` checks the face made from photos with a face that belongs to nobody (`tests/face-v381.bin`, drawn by the app from invented measures): finding it, the shape of the head, its look, the file for another phone, and that nothing of it leaves the phone; and the hands, the light and shade, arms and sleeves of the figure (needs three.js too).
   `tests/checks-v382.cjs` checks racks on any plan, ceilings, heights, the plan from photos and video, trials from the general view, the calm camera and the long press; every room, photo and video in it is worked out from figures.
+  `tests/checks-v383.cjs` checks the plan from photos as one fills it in for the first time, and that a window is not drawn anew under a finger.
 - `CLAUDE.md` — the rules every Claude session on this repository reads first.
 - `tests/tools/` — tools for whoever changes the app; the app does not load them. `tap-through.cjs` taps every panel and
   window of the drawing part in Chromium and lists what went wrong, and with `app` every tab of every role outside it
-  (`tap-app.js`: a new tab needs its invented records there), `old-drawings.cjs` reads the same drawings with an
+  (`tap-app.js`: a new tab needs its invented records there); with `tap`, `tob` and `apt` it types a value with a real keyboard and
+  taps the next field or button with a real finger, and lists the taps that were lost; `old-drawings.cjs` reads the same drawings with an
   earlier version and with this one and lists what differs, `checks.cjs` runs single files of checks, and
   `run-in-app.cjs` runs a script of one's own in the app and takes pictures. How to start each is in its first lines.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
@@ -269,7 +273,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `155-dwg-ceilings.js` (since v382) — the ceiling of a room: `r.cl` kind, `r.cm` [mm, mm] size of a tile, `r.cg` grid, `r.cs` underside of the slab, `r.cq` counted. `ceGrid` the tiles, `ceQty` what it takes, `ceChecks` the checks with their sources (`CE_V`), `p.sp` of a nozzle or detector its space. Tiles out for a test stand in `_ceT`, never in the drawing
 - `156-dwg-heights.js` (since v382) — heights of rooms and buildings: `r.h` the ceiling, `r.hs` up to the slab, `d.bdg` names of buildings. `hgGroups(d)` the buildings of a drawing, `hgSetTop(d, r, H)` raises a room with its walls
 - `157-dwg-sitegeo.js` (since v382) — the geometry of a plan from photos, without the page: `sgWall` measures a wall in a photo, `sgCorners` proposes its corners, `sgFit` puts rooms together, `sgDraw` makes walls, openings and rooms of them
-- `158-dwg-sitephoto.js` (since v382) — its window. `d.svy = {v, t, te, H, ph:[photos], rm:[rooms], rot, mk}`; `mk` says what of the drawing was made from it, so that it can be drawn again. Photos are kept like other files of a drawing and go with it
+- `158-dwg-sitephoto.js` (since v382) — its window. `d.svy = {v, t, te, H, ph:[photos], rm:[rooms], rot, mk}`; `mk` says what of the drawing was made from it, so that it can be drawn again. Photos are kept like other files of a drawing and go with it. Since v383 `svNameHTML` offers names to tap, `svSizeHTML` is the three fields width, length and height wherever a room is shown, `svType` leads to them; the window is drawn with `uiPatch`, and never under a finger (`uiHeld`)
 - `161-dwg-sitevideo.js` (since v382) — a video of the site: `sxLook`, `sxShift`, `sxTurn` follow the turn of the camera, `sxParts` the rooms, `sxBest` the pictures worth keeping. It lives in memory only. It is the last file and holds `_dwNetReady`
 - `159-dwg-try3d.js` (since v382) — the simulation of 96 to 98 in the general view: `S.tv` stands in for the walk. `tvTry`, `tvList`, `tvAsk` (the next touch is a place)
 - `160-dwg-calm3d.js` (since v382) — the camera goes softly where a finger says (`_cmFollow`, `_cmView`); `cmSky` the sky and the haze, `_cmCurve` how light becomes colour, `DW_FX_ADD.earth` the ground
