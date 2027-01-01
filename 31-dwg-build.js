@@ -1081,7 +1081,7 @@ function dwArchPropsHTML(obj){
     return `<div class="dw-ph"><span class="dw-wsw room" style="--c:${obj.c || "#FFFFFF"}"></span><div class="dw-pht"><input class="dw-tag" value="${_dwEsc(obj.nm || "")}" ${ed ? `onchange="dwASet('nm',this.value)"` : "disabled"} aria-label="Room name"><span>${_dwEsc(obj.no || "")}${ok ? " · " + dwFmtM(i.area) + " m²" : ""}</span></div>${close}</div>
     <div class="dw-pb">${!ok ? `<div class="dw-warn">${i.dup ? "Two room tags are in one space — delete one or move it into its own room." : i.wall ? "The tag is inside a wall — drag it into the room." : "This space is not closed: close the walls, or draw a room separator across the gap."}</div>` : ""}
     <div class="dw-sec">${_dwAChips("nm", obj.nm, DW_ROOM_NAMES.map(n => [n, n]))}
-      <div class="dw-grid2" style="margin-top:8px">${_dwFld("Number", _dwAInp("no", obj.no))}${_dwFld("Ceiling height (m)", _dwAInp("h", obj.h, "number", `placeholder="3.00"`))}</div>
+      <div class="dw-grid2" style="margin-top:8px">${_dwFld("Number", _dwAInp("no", obj.no))}${hgPanelHTML(d, obj, ed)}</div>
       <div class="dw-sh" style="margin-top:10px">Colour on the plan</div>${_dwAChips("c", obj.c || "", [["", "None", "#FFFFFF"]].concat(DW_ROOM_COLS.map((c, k) => [c, String(k + 1), c])))}</div>
     ${ok ? `<div class="dw-sec"><div class="dw-kv"><div><span>Area</span><b>${dwFmtM(i.area)} m²</b></div><div><span>Perimeter</span><b>${dwFmtM(i.perim)} m</b></div><div><span>Doors</span><b>${rr.doors || 0}</b></div><div><span>Devices</span><b>${rr.devN || 0}</b></div></div>${rr.dev ? `<div class="dw-note">${_dwEsc(rr.dev)}</div>` : ""}</div>` : ""}
     ${ed ? `<div class="dw-acts">${del}</div>` : ""}</div>`;

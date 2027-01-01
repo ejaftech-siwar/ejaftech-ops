@@ -518,9 +518,11 @@ function dwBldCeilPaint(P, d, xf, f){
     let nm = "", lb = "";
     if(R && R.cl){
       P.style({fill:R.cl === "gyp" ? "#F1F4F8" : R.cl === "tile" ? "#FFFBF2" : "#EFF5FB", eo:true}); P.path([mp(q.poly)].concat(q.holes.map(mp)), true);
-      const seg = []; if(R.cl === "tile" && 0.6 * u * xf.k > 0.7){ dwHatchSegs(q.poly, 0, 0.6 * u, seg); dwHatchSegs(q.poly, 90, 0.6 * u, seg); } else if(R.cl === "metal" && 0.2 * u * xf.k > 0.5) dwHatchSegs(q.poly, 0, 0.2 * u, seg);
+      const seg = [], cg = R.cl === "tile" && typeof ceGrid === "function" ? ceGrid(d, r) : null;      // v382: the tiles as they lie in 3D, whole ones from the middle of the room (155)
+      if(cg && !cg.big){ if(Math.min(cg.w, cg.l) * u * xf.k > 0.7){ const has = new Set(); cg.C.forEach(c => c.p.forEach((p, i) => { const e = c.p[(i + 1) % c.p.length], k = [p, e].map(v => Math.round(v[0] * 500) + "," + Math.round(v[1] * 500)).sort().join("|"); if(has.has(k)) return; has.add(k); const a = cg.from(p[0], p[1]), b = cg.from(e[0], e[1]); seg.push(a[0] * u, a[1] * u, b[0] * u, b[1] * u); })); } }
+      else if(R.cl === "tile" && 0.6 * u * xf.k > 0.7){ dwHatchSegs(q.poly, 0, 0.6 * u, seg); dwHatchSegs(q.poly, 90, 0.6 * u, seg); } else if(R.cl === "metal" && 0.2 * u * xf.k > 0.5) dwHatchSegs(q.poly, 0, 0.2 * u, seg);
       const S = []; for(let i = 0; i + 3 < seg.length; i += 4) S.push([xf.X(seg[i]), xf.Y(seg[i + 1]), xf.X(seg[i + 2]), xf.Y(seg[i + 3])]); if(S.length){ P.style({stroke:C[R.cl], lw:0.07}); P.path(S, false); }
-      nm = R.cl === "tile" ? "Tiles 600 \u00D7 600" : R.cl === "gyp" ? "Gypsum board" : "Metal strips"; lb = `+${dwFmtM(R.ch)}`;
+      nm = R.cl === "tile" ? "Tiles " + ceMm(r) : R.cl === "gyp" ? "Gypsum board" : "Metal strips"; lb = `+${dwFmtM(R.ch)}`;
     } else if(R && r.rf){ nm = R.steel ? (r.rf === "sand" ? "Sandwich roof" : "Steel sheet roof") : "Concrete roof"; lb = R.steel && R.ridge ? `+${dwFmtM(R.eh)} to +${dwFmtM(R.ridge)}` : `+${dwFmtM(R.eh)}`; }
     if(!nm) return;
     const a = [Infinity, -Infinity, Infinity, -Infinity]; for(let i = 0; i < q.poly.length; i += 2){ a[0] = Math.min(a[0], q.poly[i]); a[1] = Math.max(a[1], q.poly[i]); a[2] = Math.min(a[2], q.poly[i + 1]); a[3] = Math.max(a[3], q.poly[i + 1]); }

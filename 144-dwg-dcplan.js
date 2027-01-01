@@ -32,7 +32,7 @@ function spCard(r){
   const next = tp ? sp.rows[row].R[sp.rows[row].R.indexOf(r) + 1] : null, wide = I && I.w ? dwRound(I.w, 2) : null;
   P.push(_spPart("arch", `<div class="dw-grid2">
     ${tp ? _spIn(r, "w", "Width inside", wide || K.w, "m") + `<label class="dw-f"><span>Depth inside (m)</span><input type="text" inputmode="decimal" autocomplete="off" value="${sp.rows[row].D == null ? "" : _spEsc(sp.rows[row].D)}" placeholder="${_spEsc(E.D && E.D[row] || "")}" oninput="spNum('rows.${row}.D',this.value,1)" onchange="spTyped()"></label>` : ""}
-    ${_spIn(r, "hc", "Ceiling over the slab", K.hc, "m")}${_spSel(r, "cl", "False ceiling", [["", "None"], ["tile", "Mineral tiles 600 × 600"], ["gyp", "Gypsum board"], ["metal", "Metal tiles"]])}
+    ${_spIn(r, "hc", "Ceiling over the slab", K.hc, "m")}${_spSel(r, "cl", "False ceiling", Object.keys(CE_KIND).map(k => [k, CE_KIND[k]]))}${r.cl === "tile" ? _spSel(r, "clm", "Size of a tile (mm)", CE_SZ.map(s => [s.join("x"), s.join(" × ")])) : ""}${r.cl ? "" : _spSel(r, "cs", "Underside of the slab", Object.keys(CE_SOF).map(k => [k, CE_SOF[k]]))}
     ${/^(dc|mmr|noc|oth|pw|bat)$/.test(r.k) ? _spIn(r, "rf", "Raised floor", "None", "mm") + (Number(r.rf) > 0 ? _spSel(r, "wy", "Way onto it", Object.keys(SP_WY).map(k => [k, SP_WY[k]])) : "") : ""}
     ${K.wt ? _spSel(r, "fr", "Fire rating of its doors", DW_FIRE) : ""}</div>${Number(r.rf) > 0 ? `<div class="dw-note">${clear} m clear over the raised floor.</div>` : ""}`,
     [tp ? `${r.w || wide || K.w} m` : "", `ceiling ${r.hc} m`, Number(r.rf) > 0 ? `floor ${r.rf} mm` : ""].filter(Boolean).join(" · ")));
@@ -165,7 +165,7 @@ window.spSrcDel = function(i){ const E = window._spE; if(E.sp.src.length < 2) re
 // What a room was fitted out with, or what one of that name would start with
 function spOfRoom(d, r){
   const n = String(r.nm || "").toLowerCase(), k = SP_K[r.use] ? r.use : /batter/.test(n) ? "bat" : /power|elec|ups|lv room|switchgear/.test(n) ? "pw" : /gas|fm-?200|cylinder/.test(n) ? "gas" : /mmr|meet-me|telecom|mdf|comms/.test(n) ? "mmr" : "dc", S = spRoom(k), F = r.fo && r.fo.k === k ? r.fo : null;
-  if(!F && Number(r.h) > 0) S.hc = Number(r.h); if(!F) S.cl = r.cl || ""; const rf = (d.zones || []).find(z => z.t === "rf" && !z.fo && _dwInPoly(Number(r.x), Number(r.y), z.pts || [])); if(rf){ S.rf = Number(rf.fh) || 600; S.own = 1; } S.acs = 0; S.b1 = S.b2 = ""; return Object.assign(S, F ? JSON.parse(JSON.stringify(F)) : null, {id:"room", dr:[]});
+  if(!F && Number(r.h) > 0) S.hc = Number(r.h); if(!F){ S.cl = r.cl || ""; if(r.cm) S.clm = r.cm.join("x"); if(r.cs) S.cs = r.cs; } const rf = (d.zones || []).find(z => z.t === "rf" && !z.fo && _dwInPoly(Number(r.x), Number(r.y), z.pts || [])); if(rf){ S.rf = Number(rf.fh) || 600; S.own = 1; } S.acs = 0; S.b1 = S.b2 = ""; return Object.assign(S, F ? JSON.parse(JSON.stringify(F)) : null, {id:"room", dr:[]});
 }
 window.spRoomOpen = function(id){
   const E = _dwE, d = E && E.d, r = d && (d.rooms || []).find(q => q.id === id); if(!r || !E.canEdit) return; const u = dwUpm(d), q = u && dwRoomInfo(d).get(id); if(!u) return toast("Set the scale of the drawing first"); if(!q || !q.poly) return toast("The walls of this room are not closed");
@@ -180,7 +180,7 @@ function spFeedGuess(d){ const M = dwMepModel(d), top = B => { let q = B, n = 0;
 // Takes out what an earlier fitting out put into a room
 function spClear(d, id){ const gone = new Set((d.items || []).filter(it => it.fo === id).map(it => it.id)); d.items = (d.items || []).filter(it => !gone.has(it.id)); ["trays", "zones", "cables"].forEach(k => { if(d[k]) d[k] = d[k].filter(q => q.fo !== id && !(k === "cables" && (gone.has(q.from) && gone.has(q.to)))); }); (d.opens || []).forEach(o => { if(o.acs && gone.has(o.acs)) delete o.acs; }); d.items.forEach(it => { const p = it.p || {}; ["db", "db2", "fed", "fed2", "bu"].forEach(f => { if(gone.has(p[f])) delete p[f]; }); }); return gone.size; }
 function spFitRoom(d, r, S, src){
-  const lv = d.lvl || (d.bld && d.bld.lb) || "GF"; spClear(d, r.id); d.psrc = d.psrc && d.psrc.length ? d.psrc : (src || []).map(z => Object.assign({}, z)); r.use = S.k; r.h = Number(S.hc) || r.h; if(S.cl) r.cl = S.cl; else delete r.cl; r.fo = spKeep(S); delete r.fo.own;
+  const lv = d.lvl || (d.bld && d.bld.lb) || "GF"; spClear(d, r.id); d.psrc = d.psrc && d.psrc.length ? d.psrc : (src || []).map(z => Object.assign({}, z)); r.use = S.k; r.h = Number(S.hc) || r.h; if(S.cl) r.cl = S.cl; else delete r.cl; ceOfPlan(r, S); r.fo = spKeep(S); delete r.fo.own;
   const G = spGeo(d, r); if(!G) return null; const B = spBuilder(d, lv); B.room = r.id; const hs = typeof dwBldHt === "function" ? dwBldHt(d) - (typeof dwBldSlab === "function" ? dwBldSlab(d) : 0.25) : 3; if(S.acs) G.doors.forEach(q => { if(!q.o.acs) q.o._ac = 1; }); if(S.own) S = Object.assign({}, S, {rf:0});
   const same = (d.rooms || []).filter(q => q.use === "dc" || q.use === "mmr"), no = Math.max(1, same.indexOf(r) + 1), X = {no, hs, src:d.psrc, th:0.2, letter:i => { const m = /([A-Za-z0-9])\s*$/.exec((d.psrc[i] || {}).nm || ""); return m ? m[1].toUpperCase() : "ABCDEF"[i]; }}; let I = null;
   if(S.k === "dc" || S.k === "mmr"){

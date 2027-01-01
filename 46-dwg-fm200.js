@@ -121,7 +121,7 @@ function dwGsRoomH(z, d){
   try{
     const p = z.pts || [], n = p.length / 2; if(n < 3 || !dwUpm(d) || typeof dwRoomOfPt !== "function") return 3;
     let x = 0, y = 0; for(let i = 0; i < p.length; i += 2){ x += p[i] / n; y += p[i + 1] / n; }
-    const r = dwRoomOfPt(d, x, y); if(!r) return 3;
+    const r = dwRoomOfPt(d, x, y); if(!r) return Number(d.ch) > 0 ? Number(d.ch) : 3;
     const h = typeof dw3pCeil === "function" ? dw3pCeil(d, x, y) : Number(r.h) || 3, F = typeof dw3pRfAt === "function" ? dw3pRfAt(d, x, y) : null;
     const v = F ? (Number(F.fh) || 600) / 1000 : Math.max(0, _dwGsN(z.rf, 0));
     return dwRound(h - v > 1.5 ? h - v : h, 2);

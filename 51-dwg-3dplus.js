@@ -23,7 +23,7 @@ function dw3pCeil(d, x, y){
   const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null;
   if(r && Number(r.h) > 0) return Number(r.h);
   const w = typeof dwWallAt === "function" ? dwWallAt(d, x, y, 1e9) : null;
-  return w && w.r && w.r.w && Number(w.r.w.h) > 0 ? Number(w.r.w.h) : 3;
+  return w && w.r && w.r.w && Number(w.r.w.h) > 0 ? Number(w.r.w.h) : d && Number(d.ch) > 0 ? Number(d.ch) : 3;
 }
 function _dw3pIn(x, y, p){ return typeof _dwmIn === "function" ? _dwmIn(x, y, p) : typeof _dwInPoly === "function" ? _dwInPoly(x, y, p) : false; }
 // The raised floor under a point, if any.

@@ -95,7 +95,7 @@ function dwhRoof(d, r){
   const T = DW_ROOF_TY[r.rf] || DW_ROOF_TY[""], steel = !!T.steel, slab = r.rf === "slab";
   const sh = steel ? (DW_ROOF_SH[r.rs] ? r.rs : "gable") : "flat";
   const pitch = steel ? Math.max(0.5, Math.min(45, _dwhNum(r.rp, DW_ROOF_SH[sh].p))) : 0;
-  const eh = Wl.h || (Number(r.h) > 0 ? Number(r.h) : 3);
+  const eh = (Number(r.hs) > 0 ? Number(r.hs) : 0) || Wl.h || (Number(r.h) > 0 ? Number(r.h) : 3);
   const wallT = Wl.t || 0.2;
   const rc = dwhRect(info.poly, u, r.rdir === "x");
   const R = {r, info, u, T, steel, slab, sh, pitch, eh, wallT, rc, wallTy:Wl.ty, cl:DW_CEIL_TY[r.cl] && r.cl ? r.cl : ""};
