@@ -19,6 +19,52 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v384 — 2027-01-01
+Built on v383. No new rule, no new APK, no new file of the app.
+
+### Why
+Three things from the first use of v383 on a phone: a blank drawing showed a white grid and a grey field with LEGEND on one page, and the two did not fit together; it felt as if one photo stood for a whole room; and the doors of racks are not always glass.
+
+### 1. The grid and the printed sheet agree (28, 30)
+- **What happened.** The white grid was made when a drawing opened and stayed as it was. The sheet under it follows the plan: with the first wall it got another scale and another place, and the grid lay across it. A wall of 260 m, drawn by one tap on a page seen from far away, made it worse.
+- **Now** the grid is the drawing area of the sheet, in every scale and after every change, Undo too. Its numbers stand inside the frame. Beside it lies the strip of the sheet, in grey, with two dashed boxes: LEGEND and TITLE BLOCK, "filled in on the print". Under it stands what sheet it is: "Sheet A1, 841 × 594 mm · 1:50".
+- A plan larger than the paper at a scale one has fixed keeps its grid all over, with the frame and the strip on top of it.
+- **⤢** shows what is drawn; a second tap shows the whole sheet. A small building no longer opens as a stamp in the middle of the paper.
+- **After "Draw the plan"** the picture was moved but the place where a finger is read was not: a wall could not be tapped where it was seen. Found while looking for the above, and put right. The tool in hand is Select then, so the first tap draws nothing.
+
+### 2. A wall by a slip of the finger (31)
+- A tap that would make a wall of more than 50 m, four times as long as all that is drawn, is asked for twice at the same place. Typed lengths, first walls and large sites are never asked about.
+
+### 3. One photo is one wall (158)
+- Over the photos of a room stand its walls: which has a photo, which was described by hand, which has neither, and "1 of 4 walls photographed". A general view of the room counts for no wall.
+- A tap on a wall without one opens it: take its photo, choose one, "Nothing is on it", or type its doors and windows. The photo gets room and wall by itself, and the next wall without one opens.
+- Step 3 has **Not known yet**: the walls nobody photographed or described, room by room, and a room without a door, with a button for each. It stops nothing: typed measures alone make a plan, as before.
+- When the shape of a room changes, its photos and what was said of its walls stay with their walls. The Excel file has a line for each wall.
+
+### 4. The doors of a rack (42, 34, 59, 74; 27, 33, 41, 96, 102, 128, 143, 144, 154)
+- **Front and rear, each by itself**: mesh, glass, solid sheet or no door; at the rear also a cooling door, which has a coil with chilled water in it. Mesh, glass and solid doors in one leaf or in two. A wall cabinet has one door in front; an outdoor cabinet has solid sheet or glass, because perforated sheet would end its protection against dust and water; an open frame has none.
+- **Where one chooses**: Add, Data Center, for one rack, a row or rows in a space; the planner of a building with data centres and the fitting out of a room; the panel of a rack, with "Same doors on its row" and "On all of this type".
+- **What follows the choice**: the building in 3D in every quality, the single rack in 3D with its PDF sheet, the doors that open in the tour and in the 3D files (two leaves open in the middle), the detail sheet with its specification, the bill of materials, a new sheet "Rack doors" in the Excel file. The top view of the detail sheet shows the doors open, with the room they take in front and behind. A cooling door lies behind the rack on the plan, with its depth.
+- **Air and heat.** With mesh, or nothing, in front and behind, the check of a closed cabinet (walls and fans) no longer applies and is left out. Behind glass or solid sheet it stays, and the budget of the rack says why. What a cooling door takes off, where its kW are typed, is taken from what the units of the room have to cool, in the checks and in the trial. No figure of a door is worked out: how much a mesh lets through is on the sheet of its maker.
+- **Drawings made before** have no doors chosen. Nothing on their sheets, in their bill or in their checks changes. In 3D a floor cabinet is now shown with mesh in front and behind in every view; until v383 the fine picture of the building showed mesh, the light one and the single rack showed glass in front, the light one a solid back. Wall cabinets are shown with glass and outdoor cabinets with solid sheet in every view; the fine picture had mesh there. What is shown is said in the panel, and one tap makes it a choice.
+
+**Where this comes from**
+- Kinds of doors: Rittal, doors for the VX IT rack: glazed, solid and vented sheet steel, each in one piece or divided vertically, the vented ones "approx. 85% perforated" (rittal.com, PG20240320ZUB104). Chatsworth Products, double rear door for ZetaFrame, 78 % perforated (chatsworth.com). Server Room Environments, choosing cabinet doors: glass, perforated, mesh.
+- Open area: HPE, D6020 user guide, page 12: front and rear doors with 64 % open area, 5350 cm² of holes on a rack of 42 U. Panduit tested 57, 69 and 80 % and writes that a solid front door "would be unacceptable from a cooling standpoint". The app names HPE's figure as HPE's, not as a standard.
+- Glass and solid doors: IBM, general guidelines for data centers (POWER5): for racks of other makers "solid doors or doors with significant amounts of decorative glass are not recommended".
+- Cooling doors: IBM, rear door heat exchanger, 142.6 mm deep (the 143 mm where no depth is typed); Vertiv, Liebert DCD of 50 kW, 232 mm deep. Their kW are never filled in by the app.
+
+### Checks
+- `tests/checks-v384.cjs`, 38 checks.
+- `tests/browser-test.mjs`: the walls of a room one after the other through the field of the phone's camera, the plan touched where it is seen, a far wall; doors chosen by a finger for a row of racks.
+- `tests/tools/pictures.js`: the walls of a room, what is not known, the sheet under the plan, the doors in Add, in the panel and in 3D.
+
+### Known limits
+- Not tried on a real phone yet, and not with photos of a real site.
+- What is seen on a photo is not read from it: doors, windows and columns are marked by hand, and a wall without a photo is known only by what one types.
+- The doors are generic, not those of one maker's model. Doors of a modular data centre are not asked about; its racks are shown with mesh like the others.
+- The room a door needs to open is on the detail sheet of the rack; the plan does not check it against walls and other racks. The pipes of a cooling door are not drawn.
+
 ## v383 — 2027-01-01
 Built on v382. No new rule, no new APK, no new file of the app.
 

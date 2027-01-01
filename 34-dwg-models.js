@@ -419,6 +419,9 @@ function _dw3MdBar(K, D, W, H, boom){
 // Rack: frame, glass front door, the equipment from its elevation, two PDUs.
 // v375: where U1 of a rack begins in the 3D view, metres above its foot. At 0.18 the highest unit stood behind the head of the door
 const DW3_RK_Z0 = 0.13;
+// v384: the leaves of a door across the width w of a rack, seen from the side s (1 the front, -1 the rear): where each
+// begins and ends across, the side its hinges are on and whether it has the handle
+function rkdLeaves(q, w, s){ return q.two ? [{y0:-w / 2, y1:0, hinge:-1, lock:s > 0}, {y0:0, y1:w / 2, hinge:1, lock:s < 0}] : [{y0:-w / 2, y1:w / 2, hinge:-s, lock:true}]; }
 function _dw3MdRack(K, it){
   const g = new THREE.Group(), p = it.p || {}, U = Number(p.u) || 42, h = U * 0.0445 + 0.2, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000;
   const fr = "#1F252C", base = 0.1, rt = typeof dwEnType === "function" ? dwEnType(it) : "floor", open = rt === "open2" || rt === "open4";
@@ -426,7 +429,6 @@ function _dw3MdRack(K, it){
   if(open) [-1, 1].forEach(sx => [-1, 1].forEach(sy => { if(rt === "open2" && sx < 0) return; K.box(g, rt === "open2" ? 0 : sx * (dp / 2 - 0.02), sy * (w / 2 - 0.02), base, 0.04, 0.04, h - base - 0.04, fr); }));   // v340: open frames are posts only
   else {
     [-1, 1].forEach(s => K.box(g, 0, s * (w / 2 - 0.01), base, dp - 0.04, 0.02, h - base - 0.04, fr));     // side panels
-    K.box(g, -dp / 2 + 0.01, 0, base, 0.02, w - 0.04, h - base - 0.04, fr);                                 // back
   }
   K.box(g, 0, 0, h - 0.04, dp, w, 0.04, fr);                                                                // roof
   K.box(g, -dp * 0.2, 0, h, dp * 0.3, w * 0.5, 0.004, "#0E1013");                                         // cable entry
@@ -448,11 +450,17 @@ function _dw3MdRack(K, it){
   // PDU strips at the back corners: A red, B blue
   if(!open) [["#C62828", -1], ["#1565C0", 1]].forEach(([c, s]) => K.box(g, -dp / 2 + 0.08, s * (w / 2 - 0.05), base + 0.1, 0.05, 0.05, h - base - 0.3, c));
   if(open) return {g, h};
-  // the front door: frame and smoked glass, with its handle
-  K.box(g, dp / 2 - 0.01, 0, base, 0.02, w, 0.03, fr); K.box(g, dp / 2 - 0.01, 0, h - 0.07, 0.02, w, 0.03, fr);
-  [-1, 1].forEach(s => K.box(g, dp / 2 - 0.01, s * (w / 2 - 0.015), base, 0.02, 0.03, h - base - 0.04, fr));
-  K.box(g, dp / 2 - 0.01, 0, base + 0.03, 0.006, w - 0.03, h - base - 0.1, "#30404F", {op:0.35});
-  K.box(g, dp / 2 + 0.008, w / 2 - 0.06, h * 0.48, 0.02, 0.02, 0.18, "#B0B6BC");
+  // v384: the doors that were chosen, front and rear; a wall cabinet has its back there
+  const Dr = rkdOf(it); if(!Dr) return {g, h};
+  if(!Dr.r) K.box(g, -dp / 2 + 0.01, 0, base, 0.02, w - 0.04, h - base - 0.04, fr);
+  [[Dr.f, 1], [Dr.r, -1]].forEach(([q, s]) => {
+    if(!q) return; const z = base, l = h - base - 0.04; if(q.k === "none"){ [-1, 1].forEach(b => K.box(g, s * (dp / 2 - 0.02), b * (w / 2 - 0.02), z, 0.04, 0.04, l, fr)); return; }
+    if(q.k === "cool"){ const t = q.d / 1000, x = -dp / 2 - t / 2; K.box(g, x, 0, z, t, w, l, fr); K.box(g, x - t / 2 - 0.001, 0, z + 0.06, 0.004, w - 0.1, l - 0.12, "#6F8A96"); return; }
+    rkdLeaves(q, w, s).forEach(v => { const x = s * (dp / 2 - 0.01), c = (v.y0 + v.y1) / 2, b = v.y1 - v.y0, e = v.hinge < 0 ? v.y1 - 0.05 : v.y0 + 0.05;
+      if(q.k === "solid") K.box(g, x, c, z, 0.02, b - 0.004, l, fr);
+      else { K.box(g, x, c, z, 0.02, b, 0.03, fr); K.box(g, x, c, z + l - 0.03, 0.02, b, 0.03, fr); [v.y0 + 0.015, v.y1 - 0.015].forEach(y => K.box(g, x, y, z, 0.02, 0.03, l, fr)); K.box(g, x, c, z + 0.03, 0.006, b - 0.06, l - 0.06, q.k === "glass" ? "#30404F" : "#3C444D", {op:q.k === "glass" ? 0.35 : 0.72}); }
+      if(v.lock) K.box(g, s * (dp / 2 + 0.008), e, h * 0.48, 0.02, 0.02, 0.18, "#B0B6BC"); });
+  });
   return {g, h};
 }
 // Cameras: bullet and ANPR on a wall bracket, dome, PTZ on an arm, fisheye.

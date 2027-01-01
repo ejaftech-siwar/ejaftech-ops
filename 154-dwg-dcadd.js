@@ -18,14 +18,14 @@ const DA_TAB = {rk:"Racks", mo:"Modular", ot:"Cooling and power"};
 const DA_U = {floor:[24, 42, 45, 47, 48, 52], wall:[6, 9, 12, 15, 18], open2:[24, 42, 45], open4:[24, 42, 45, 48], out19:[12, 18, 24, 32, 42]};
 const DA_KIT = {"":"Empty", net:"Network rack: patch panels and two switches", srv:"Example servers, for the picture"};
 const DA_FACE = [[90, "↑"], [0, "→"], [270, "↓"], [180, "←"]];
-const _da = {tab:"rk", rt:"floor", u:42, w:600, d:1000, h:0, kit:"", kw:"", how:"one", n:5, flip:0, a:90, cold:1.2, hot:1.0, cont:"cold", cool:"", nets:1, rd:1, br:"", mo:"", p:{}, sz:{}, at:null};
+const _da = {tab:"rk", rt:"floor", u:42, w:600, d:1000, h:0, kit:"", kw:"", how:"one", n:5, flip:0, a:90, cold:1.2, hot:1.0, cont:"cold", cool:"", nets:1, rd:1, br:"", mo:"", p:{}, sz:{}, at:null, dr:{drf:"mesh", drr:"mesh"}};      // dr (v384): the doors of what is placed next
 
 // ── The choice ──────────────────────────────────────────────────────────────
 // The fields of a rack as it was chosen
 function daRack(){
   const T = DW_EN_TYPES[_da.rt], O = DW_EN_OUTDEF[_da.rt], p = {eq:[]}; if(_da.rt !== "floor") p.rt = _da.rt; if(O) Object.assign(p, O); else if(_da.rt === "wall") p.mount = "wall"; p.w = _da.w; p.d = _da.d;
   if(T.u19){ p.u = _da.u; if(_da.kit === "net"){ p.net = 1; p.eq = spNetEq(_da.u, 10); } else if(_da.kit === "srv") p.eq = spFillEq(_da.u); } else { p.hmm = _da.h || T.def.hmm; p.pl = []; if(p.mount === "pole"){ p.mount = "wall"; delete p.pole; } }
-  const kw = Number(_da.kw); if(T.u19 && kw > 0){ p.kw = kw; const q = spPdu(kw); if(q){ p.pdua = q.kw; p.pdub = q.kw; if(q.ph) p.ph = "3"; } } return p;
+  if(RKD_T[_da.rt]) rkdTidy(rkdCopy(_da.dr, p)); const kw = Number(_da.kw); if(T.u19 && kw > 0){ p.kw = kw; const q = spPdu(kw); if(q){ p.pdua = q.kw; p.pdub = q.kw; if(q.ph) p.ph = "3"; } } return p;
 }
 function daSay(){ return dwEnSizeText({k:"dc_rack", p:daRack()}); }
 function daPicked(){      // what the next tap places: the mode "place" of 28 with more said about it
@@ -36,7 +36,7 @@ function daPicked(){      // what the next tap places: the mode "place" of 28 wi
 window.daSet = function(k, v){
   const E = _dwE; if(!E || !E.canEdit) return; const num = x => { const n = parseFloat(_digitsAscii(String(x == null ? "" : x)).replace(",", ".")); return isFinite(n) ? n : 0; };
   if(k === "tab"){ if(!DA_TAB[v]) return; _da.tab = v; }
-  else if(k === "rt"){ const T = DW_EN_TYPES[v]; if(!T) return; _da.rt = v; _da.w = T.def.w; _da.d = T.def.d; _da.h = T.def.hmm || 0; if(T.def.u) _da.u = T.def.u; if(!T.u19 || v === "wall" || v === "out19"){ _da.how = _da.how === "area" ? "one" : _da.how; if(!T.u19) _da.kit = ""; } }
+  else if(k === "rt"){ const T = DW_EN_TYPES[v]; if(!T) return; _da.rt = v; _da.w = T.def.w; _da.d = T.def.d; _da.h = T.def.hmm || 0; if(T.def.u) _da.u = T.def.u; if(!T.u19 || v === "wall" || v === "out19"){ _da.how = _da.how === "area" ? "one" : _da.how; if(!T.u19) _da.kit = ""; } const u = RKD_T[v] && RKD_T[v].u; _da.dr = u ? Object.assign({drf:u.f}, u.r ? {drr:u.r} : null) : {}; }
   else if(k === "size"){ const m = String(v).split("x").map(Number); if(m.length === 2){ _da.w = m[0]; _da.d = m[1]; } else if(m.length === 3){ _da.w = m[0]; _da.h = m[1]; _da.d = m[2]; } }
   else if(k === "w" || k === "d" || k === "h"){ const n = Math.round(num(v)); if(n >= 100 && n <= 5000) _da[k] = n; else toast("Enter a size between 100 and 5000 mm"); }
   else if(k === "u"){ const n = Math.round(num(v)); if(n >= 1 && n <= 60) _da.u = n; else toast("Enter a height from 1 to 60 U"); }
@@ -51,6 +51,7 @@ window.daSet = function(k, v){
   else if(k === "p.nr"){ const n = Math.round(num(v)); if(n > 0) _da.p.nr = n; else delete _da.p.nr; }
   else if(k === "p.a") _da.p.a = Number(v) || 0;
   else if(k.slice(0, 3) === "sz."){ _da.sz[k.slice(3)] = v; }
+  else if(/^dr[fr]s?$/.test(k)){ if(!RKD_T[_da.rt]) return; _da.dr[k] = v === "1" ? 1 : v; if(!v) delete _da.dr[k]; _da.dr = rkdCopy(rkdTidy(Object.assign({}, _da.dr, _da.rt === "floor" ? null : {rt:_da.rt})), {}); }
   else if(k === "a") _da.a = Number(v) || 0;
   else if(["how", "kit", "cont", "cool", "flip"].includes(k)) _da[k] = v;
   daPicked();
@@ -84,6 +85,7 @@ function daHTML(){
     h = `<div class="da-ty">${Object.keys(DW_EN_TYPES).map(k => `<button type="button" class="${_da.rt === k ? "on" : ""}" aria-pressed="${_da.rt === k}" onclick="daSet('rt','${k}')">${daRackSVG(k, 46)}<span>${_dwEsc(DW_EN_TYPES[k].lb.replace(/ \((19"|mounting plate)\)$/, ""))}</span></button>`).join("")}</div>
       <div class="da-l">${T.u19 ? "Width × depth (mm)" : "Width × height × depth (mm)"}</div>${chips("size", cur, S.map(s => [s.join("x"), s.join(" × ")]))}
       ${T.u19 ? `<div class="da-l">Height</div>${chips("u", _da.u, DA_U[_da.rt].map(v => [v, v + "U"]))}` : ""}
+      ${RKD_T[_da.rt] ? (D => rkdPickHTML(_da.rt, "f", D.f, "daSet", 0) + (D.r ? rkdPickHTML(_da.rt, "r", D.r, "daSet", 0) + (D.r.k === "cool" ? `<div class="dw-note">It is hung in place of the rear door and needs chilled water. Its depth and its kW are entered in the panel of the rack.</div>` : "") : ""))(rkdOf({k:"dc_rack", p:daRack()})) : ""}
       <details class="dcp-p"${own ? " open" : ""}><summary><b>Other sizes, load, contents</b><em>${[own ? daSay().split(" · ").pop() : "", _da.kw ? _da.kw + " kW" : "", _da.kit ? DA_KIT[_da.kit].split(":")[0] : ""].filter(Boolean).join(" · ")}</em></summary><div class="dw-grid2">${inp("w", _da.w, "Width (mm)")}${inp("d", _da.d, "Depth (mm)")}${T.u19 ? inp("u", _da.u, "Height (U)") + inp("kw", _da.kw, "Design load (kW)", "0") : inp("h", _da.h, "Height (mm)")}</div>${T.u19 ? `<label class="dw-f w"><span>In it</span><select onchange="daSet('kit',this.value)">${Object.keys(DA_KIT).map(k => `<option value="${k}" ${k === _da.kit ? "selected" : ""}>${DA_KIT[k]}</option>`).join("")}</select></label>` : ""}</details>
       <div class="da-l">How many</div>${chips("how", _da.how, [["one", "One"], ["row", "A row"]].concat(row ? [["area", "Rows in a space"]] : []))}
       ${_da.how === "row" ? `<div class="da-n"><div class="tp-stp"><span>Racks in the row</span><div><button type="button" aria-label="Fewer" onclick="daSet('nn',-1)">−</button><b>${_da.n}</b><button type="button" aria-label="More" onclick="daSet('nn',1)">+</button></div></div><button type="button" class="btn btn-sm btn-secondary" aria-pressed="${!!_da.flip}" onclick="daSet('flip',${_da.flip ? 0 : 1})">⇄ The other way</button></div><div class="dw-note">${dwFmtM(W)} m long, from the tap ${daWay()}.</div>` : ""}
@@ -150,7 +152,7 @@ const _daFresh = p => { (p.eq || []).forEach(q => { q.id = dwId("q"); }); return
 function daPlan(d, R){
   const u = dwUpm(d), G = {r:{id:"", nm:"the space"}, poly:[R[0] * u, R[1] * u, R[2] * u, R[1] * u, R[2] * u, R[3] * u, R[0] * u, R[3] * u], R, w:R[2] - R[0], h:R[3] - R[1], u, doors:[], obs:[], cols:[], area:(R[2] - R[0]) * (R[3] - R[1])};
   (d.cols || []).forEach(c => { const x = c.x / u, y = c.y / u, r = Math.max(Number(c.w) || 0.4, Number(c.dp) || Number(c.w) || 0.4) / 2 + 0.03, q = [x - r, y - r, x + r, y + r]; if(q[2] > R[0] && q[0] < R[2] && q[3] > R[1] && q[1] < R[3]) G.cols.push(q); }); (d.items || []).forEach(it => { const F = _spFoot(it, d); if(F && F[2] > R[0] && F[0] < R[2] && F[3] > R[1] && F[1] < R[3]) G.obs.push(F); });
-  const S = {rk:1, rw:_da.w, rd:_da.d, ru:_da.u, kw:Number(_da.kw) || 0, rows:0, per:0, dir:"", cold:_da.cold, hot:_da.hot, cont:_da.cont, cool:_da.cool, cu:"", n1:1, nc:_da.cool && !(Number(_da.kw) > 0) ? 2 : 0, net:_da.nets, fill:_da.kit === "srv" ? 1 : 0, tray:0, lit:0, gas:"", cam:0, env:0, rf:0, hc:3}; return {G, S, P:spRackPlan(G, S)};
+  const S = {rk:1, rw:_da.w, rd:_da.d, ru:_da.u, kw:Number(_da.kw) || 0, rows:0, per:0, dir:"", cold:_da.cold, hot:_da.hot, cont:_da.cont, cool:_da.cool, cu:"", n1:1, nc:_da.cool && !(Number(_da.kw) > 0) ? 2 : 0, net:_da.nets, fill:_da.kit === "srv" ? 1 : 0, drf:_da.dr.drf, drr:_da.dr.drr, drfs:_da.dr.drfs, drrs:_da.dr.drrs, tray:0, lit:0, gas:"", cam:0, env:0, rf:0, hc:3}; return {G, S, P:spRackPlan(G, S)};
 }
 function daArea(w){
   const E = _dwE, d = E.d, u = dwUpm(d); if(!u) return toast("Set the scale of the drawing first: rows of racks need the real size"); if(!_da.at){ _da.at = [w[0], w[1]]; E.tmp = {kind:"darea", pts:[w[0], w[1]]}; dwEdRenderTmp(); return dwEdModeHint(); }

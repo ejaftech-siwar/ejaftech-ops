@@ -3966,6 +3966,24 @@ button,.btn,.tab,.app-header,.sec-hdr,label,summary,select,.dw-hd .dw-ht,.dw-sh,
 .da-mo em,.da-mo i{display:block;font-style:normal;font-size:11.5px;line-height:1.35;color:var(--muted)}
 .da-mo i{font-variant-numeric:tabular-nums}
 @media (min-width:900px){.da-ty{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* v384: the strip of the printed sheet beside the drawing area: looked at, never touched */
+.dw-strip{pointer-events:none}
+/* v384: the doors of a rack, chosen by their picture */
+.rk-dh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 5px;min-height:34px}
+.rk-dh>span:first-child{font-size:11.5px;font-weight:700;color:var(--muted)}
+.rk-lv{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.rk-lv button{font:inherit;font-size:12px;font-weight:700;border:0;background:none;color:var(--text);padding:6px 12px;min-height:34px;cursor:pointer}
+.rk-lv button.on{background:var(--info-bg);color:var(--info-ink)}
+.rk-dr{display:flex;flex-wrap:wrap;gap:6px}
+.rk-dr button{flex:1 1 60px;min-width:60px;max-width:110px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px 7px;min-height:72px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--t1B3A6B,#1B3A6B);font:inherit;cursor:pointer}
+.rk-dr button span{font-size:11px;line-height:1.2;color:var(--text);text-align:center;max-width:58px}
+.rk-dr + .dw-grid2{margin-top:10px}.rk-dr + .dw-note{margin-top:8px}
+.rk-dr button.on{border-color:var(--acc,#C9A84C);background:var(--acc-bg,#FFF8E6);box-shadow:0 0 0 2px rgba(var(--acc-rgb,201,168,76),.35)}
+.rk-dr button.on.us{border-style:dashed;box-shadow:none}
+.rk-dr button:disabled,.rk-lv button:disabled{opacity:.6;cursor:default}
+[data-theme="dark"] .rk-dr button{color:#BFD3EE}
+[data-theme="dark"] .rk-dr button.on{background:#3A3320}
+.rk-da{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
 /* v382: ceilings (155) */
 .ce-l{font-size:11.5px;font-weight:700;color:var(--muted);margin:10px 0 4px}
 .ce-own{margin-top:8px}
@@ -4116,6 +4134,25 @@ button,.btn,.tab,.app-header,.sec-hdr,label,summary,select,.dw-hd .dw-ht,.dw-sh,
 .sv-nav .btn{flex:0 0 auto}
 .sv-miss{border-radius:12px;border:1px solid var(--line);background:var(--card);padding:10px 12px;font-size:12.5px;line-height:1.55}
 .sv-miss ul{margin:6px 0 0;padding-inline-start:18px}
+/* the walls of a room: which have a photo, and what is still unknown (v384) */
+.sv-ws{display:flex;flex-direction:column;gap:8px;min-width:0}
+.sv-wh{font-size:12.5px;color:var(--muted)}
+.sv-wh b{color:var(--text);font-size:13px;margin-inline-end:4px}
+.sv-wc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sv-wc.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sv-wc>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;min-width:0;padding:5px 4px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;text-align:center}
+.sv-wc>button{cursor:pointer}
+.sv-wc b,.sv-wc i{display:block;max-width:100%}
+.sv-wc b{font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+.sv-wc i{font-style:normal;font-size:11.5px;font-weight:600;line-height:1.2}
+.sv-wc .ok{border-color:var(--ok);background:var(--ok-bg);color:var(--ok-ink)}
+.sv-wc .sd{border-color:transparent;background:var(--info-bg);color:var(--info-ink)}
+.sv-wc .no{border-style:dashed;border-color:var(--warn)}
+.sv-wc .no i{color:var(--warn-ink)}
+.sv-wc .on{border-style:solid;border-color:var(--t2E5FA3,#2E5FA3);box-shadow:0 0 0 1px var(--t2E5FA3,#2E5FA3)}
+.sv-wa{display:flex;flex-direction:column;gap:8px;border-radius:12px;background:var(--bg);padding:10px 12px}
+.sv-unk{display:flex;flex-direction:column;gap:8px;border-radius:12px;border:1px dashed var(--warn);background:var(--card);padding:10px 12px;font-size:12.5px;line-height:1.55}
+.sv-unk>div[data-k]{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px}
 .sv-good{border-radius:12px;background:var(--ok-bg);color:var(--ok-ink);padding:10px 12px;font-size:12.5px;font-weight:600}
 /* the video beside the photos (161) */
 .dwx.svw.vid #svCv{display:none}

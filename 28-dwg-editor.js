@@ -181,7 +181,7 @@ function dwEdBuild(){
     <div class="dw-zm">
       <button type="button" aria-label="Zoom in" onclick="dwZoomBy(1.4)">+</button>
       <button type="button" aria-label="Zoom out" onclick="dwZoomBy(1/1.4)">−</button>
-      <button type="button" aria-label="Fit" onclick="dwEdFit();dwEdApplyView()">⤢</button>
+      <button type="button" aria-label="Fit" title="What is drawn; once more: the whole sheet" onclick="dwFitTap()">⤢</button>
       <button type="button" id="dw3dBtn" class="dw-3d" aria-label="3D view" onclick="dw3dOpen()" style="display:none">3D</button>
     </div>
     <div class="dw-sbar" id="dwSbar"></div>
@@ -252,6 +252,9 @@ function dwEdFit(){
     if(typeof dwArchPts === "function") dwArchPts(d, add);
     const f = dwRefExt(d);
     e = isFinite(b.minX) && b.maxX - b.minX > 0 ? {minX:Math.min(b.minX, f.minX), minY:Math.min(b.minY, f.minY), maxX:Math.max(b.maxX, f.maxX), maxY:Math.max(b.maxY, f.maxY)} : f;
+    // v384: a building on a blank sheet fills the screen. What the sheet is laid out for is at least 20 × 14 m: one room was a small square in it
+    const c = typeof dwHasArch === "function" && dwHasArch(d) ? dwContentExt(d, true) : null;
+    if(c){ const u = dwUpm(d) || 1, w = c.maxX - c.minX, h = c.maxY - c.minY, p = Math.max(u, Math.max(w, h) * 0.1), q = (a, z, n) => { const m = Math.max(0, (n - (z - a)) / 2); return [a - m - p, z + m + p]; }, [x0, x1] = q(c.minX, c.maxX, 3 * u), [y0, y1] = q(c.minY, c.maxY, 3 * u); e = {minX:Math.max(e.minX, x0), minY:Math.max(e.minY, y0), maxX:Math.min(e.maxX, x1), maxY:Math.min(e.maxY, y1)}; }
   }
   const [W, H] = dwEdSize();
   const w = Math.max(1e-9, e.maxX - e.minX), h = Math.max(1e-9, e.maxY - e.minY);
@@ -259,6 +262,12 @@ function dwEdFit(){
   E.tx = W / 2 - E.s * ((e.minX + e.maxX) / 2 - o[0]);
   E.ty = H / 2 + E.s * ((e.minY + e.maxY) / 2 - o[1]);
 }
+// v384: the button. The first tap shows what is drawn, one more the whole sheet with its strip
+window.dwFitTap = function(){
+  const E = _dwE; if(!E) return; const was = [E.s, E.tx, E.ty]; dwEdFit(); const S = Math.abs(was[0] / E.s - 1) < 0.002 && Math.abs(was[1] - E.tx) < 1 && Math.abs(was[2] - E.ty) < 1 ? _dwGridSheet() : null;
+  if(S){ const [W, H] = dwEdSize(), a = S.all, o = dwOrigin(E.d); E.s = Math.min((W - 24) / (a.maxX - a.minX), (H - 40) / (a.maxY - a.minY)); E.tx = W / 2 - E.s * ((a.minX + a.maxX) / 2 - o[0]); E.ty = H / 2 + E.s * ((a.minY + a.maxY) / 2 - o[1]); if(E.mode === "select" && !E.tmp) dwEdHint("<span>The whole sheet as it prints</span>", 2200); }
+  dwEdApplyView();
+};
 function dwEdApplyView(){
   const E = _dwE; if(!E || !E.els) return;
   E.els.v.setAttribute("transform", `matrix(${E.s} 0 0 ${-E.s} ${E.tx} ${E.ty})`);
@@ -358,7 +367,7 @@ function dwEdRenderAll(){ dwEdRenderPaper(); dwEdRenderBg(); dwEdRenderContent()
 function dwEdRenderBg(){
   const E = _dwE; if(!E || !E.els) return;
   const d = E.d, g = E.els.bg, bg = E.bg, o = dwOrigin(d);
-  E.bgTxtH = 0; E.gridM = 0;
+  E.bgTxtH = 0; E.gridM = 0; E.frK = "";
   if(!E.view.bg || !bg){
     g.innerHTML = "";
     g.removeAttribute("transform");
@@ -412,9 +421,13 @@ function dwEdRenderBg(){
   dwEdApplyView();
 }
 // A blank sheet shows its working frame so there is something to aim at.
-function dwEdRenderFrame(){
-  const E = _dwE, d = E.d, f = dwRefExt(d), o = dwOrigin(d), u = dwUpm(d) || 1;
-  const parts = [`<rect x="${_dwN(f.minX - o[0])}" y="${_dwN(f.minY - o[1])}" width="${_dwN(f.maxX - f.minX)}" height="${_dwN(f.maxY - f.minY)}" fill="#FFFFFF" stroke="#C5CED8" stroke-width="1" vector-effect="non-scaling-stroke"/>`];
+// v384: where the printed sheet is shown, the grid is its drawing area and nothing else: from the inner frame to the strip. It had the size the blank
+// sheet began with, and lay over the sheet as soon as something was drawn. B: the sheet (_dwGridSheet), worked out already.
+function dwEdRenderFrame(B){
+  const E = _dwE, d = E.d, o = dwOrigin(d), u = dwUpm(d) || 1, S = B === undefined ? _dwGridSheet() : B, e = S ? S.e : dwRefExt(d), A = S && S.area;
+  const over = _dwGridOver(d, S); E.frK = _dwGridKey(d, S, e);
+  const f = !A ? e : over ? {minX:Math.min(A.minX, e.minX), minY:Math.min(A.minY, e.minY), maxX:Math.max(A.maxX, e.maxX), maxY:Math.max(A.maxY, e.maxY)} : A;
+  const parts = [`<rect class="dw-grid" x="${_dwN(f.minX - o[0])}" y="${_dwN(f.minY - o[1])}" width="${_dwN(f.maxX - f.minX)}" height="${_dwN(f.maxY - f.minY)}" fill="${A && !over ? "none" : "#FFFFFF"}" stroke="${A && !over ? "none" : "#C5CED8"}" stroke-width="1" vector-effect="non-scaling-stroke"/>`];
   // v331: the grid spacing suits the working area (1 m for a racks sheet,
   // 5 m for a building, 10 m and more for a site), every few lines are a
   // little darker, and the darker lines are numbered in metres on two edges.
@@ -425,43 +438,59 @@ function dwEdRenderFrame(){
   const step = stepM * u, th = step * 0.28, lbl = [];      // numbers a little over a quarter of a cell high
   const isMaj = v => Math.abs(Math.round(v / step) % majK) < 1e-6;
   const fm = v => (Math.round(v / u * 100) / 100).toLocaleString("en-GB");
+  // the numbers stand under and beside a bare grid; on the sheet they stand inside its frame, as there is no room between the frame and the strip
   for(let x = Math.ceil((f.minX + step * 0.01) / step) * step; x < f.maxX - step * 0.01; x += step){
     const mj = isMaj(x);
     parts.push(`<line x1="${_dwN(x - o[0])}" y1="${_dwN(f.minY - o[1])}" x2="${_dwN(x - o[0])}" y2="${_dwN(f.maxY - o[1])}" stroke="${mj ? "#D5DDE6" : "#EEF2F6"}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
-    if(mj) lbl.push(_dwTextSVG(fm(x), x - o[0], f.minY - o[1] - th * 0.6, th, 0, "c", "t", "#8A97A8"));
+    if(mj && !(A && (x - f.minX < th * 2 || f.maxX - x < th * 1.5))) lbl.push(_dwTextSVG(fm(x), x - o[0], f.minY - o[1] + (A ? th * 0.35 : -th * 0.6), th, 0, "c", A ? "b" : "t", "#8A97A8", false, !!A));
   }
   for(let y = Math.ceil((f.minY + step * 0.01) / step) * step; y < f.maxY - step * 0.01; y += step){
     const mj = isMaj(y);
     parts.push(`<line x1="${_dwN(f.minX - o[0])}" y1="${_dwN(y - o[1])}" x2="${_dwN(f.maxX - o[0])}" y2="${_dwN(y - o[1])}" stroke="${mj ? "#D5DDE6" : "#EEF2F6"}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
-    if(mj) lbl.push(_dwTextSVG(fm(y), f.minX - o[0] - th * 0.6, y - o[1], th, 0, "r", "m", "#8A97A8"));
+    if(mj && !(A && (y - f.minY < th * 2 || f.maxY - y < th))) lbl.push(_dwTextSVG(fm(y), f.minX - o[0] + (A ? th * 0.35 : -th * 0.6), y - o[1], th, 0, A ? "l" : "r", "m", "#8A97A8", false, !!A));
   }
-  E.els.bg.innerHTML = parts.join("") + `<g class="dw-gridlbl">${lbl.join("")}</g>`;
+  E.els.bg.innerHTML = parts.join("") + (over ? S.edge() : "") + `<g class="dw-gridlbl">${lbl.join("")}</g>`;
+}
+// What the grid of a blank sheet hangs on: where this changes, it is drawn again
+function _dwGridKey(d, S, e){ return [e.minX, e.minY, e.maxX, e.maxY, S ? S.wpm : 0, S ? S.paper : "", _dwGridOver(d, S), dwUpm(d) || 1].concat(dwOrigin(d)).join(); }
+// At a fixed scale a plan can be larger than the paper: then the grid goes on past it, and the strip and the frame of the sheet lie on top
+function _dwGridOver(d, S){
+  if(!S) return false; const A = S.area, out = e => e.minX < A.minX - 1e-6 || e.minY < A.minY - 1e-6 || e.maxX > A.maxX + 1e-6 || e.maxY > A.maxY + 1e-6; if(!out(S.e)) return false;
+  const c = typeof dwContentExt === "function" ? dwContentExt(d, true) : S.e; return !!c && out(c);
 }
 // v331: the printed sheet, laid over the plan at its print scale: the paper,
 // the border (ISO 5457: 20 mm filing margin on the left, 10 mm on the other
 // sides), and the strip that holds the title block, legend and revisions.
 // What is inside the inner frame and left of the strip is what prints.
+// v384: where the sheet lies over the plan, in the units of the drawing. null: it is switched off, or there is no scale for it.
+function _dwGridSheet(){
+  const E = _dwE; if(!E || E.view.sheet === false || typeof dwSheetGeom !== "function") return null;
+  const d = E.d, o = dwOrigin(d), paper = d.paper || "A1"; let G, wpm, e;
+  try{ G = dwSheetGeom(d, paper); wpm = dwWpm(d); e = dwRefExt(d); }catch(err){ return null; }
+  if(!(wpm > 0) || !isFinite(wpm)) return null;
+  const A = G.area, cx = (e.minX + e.maxX) / 2, cy = (e.minY + e.maxY) / 2, wx = px => cx + (px - (A.x + A.w / 2)) * wpm, wy = py => cy + (py - (A.y + A.h / 2)) * wpm;
+  const X = px => wx(px) - o[0], Y = py => wy(py) - o[1];
+  const rect = (x0, y0, x1, y1, fill, stroke, sw, extra) => `<rect x="${_dwN(X(x0))}" y="${_dwN(Y(y0))}" width="${_dwN((x1 - x0) * wpm)}" height="${_dwN((y1 - y0) * wpm)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke"${extra || ""}/>`;
+  // the frame of the sheet, and the strip beside the drawing with what the print fills in there
+  const edge = () => {
+    const f = G.f, W = G.strip, m = 8 * f, x0 = G.sx0 + m, x1 = G.fx1 - m, xm = G.sx0 + W / 2, tb = G.fy0 + Math.min(W, (G.fy1 - G.fy0) * 0.34), h1 = W * 0.1, h2 = W * 0.062;
+    const box = (y0, y1, t) => rect(x0, y0, x1, y1, "none", "#B4C0CE", 1, ` stroke-dasharray="5 4"`) + _dwTextSVG(t, X(xm), Y((y0 + y1) / 2) + h1 * wpm * 0.35, h1 * wpm, 0, "c", "b", "#64748B", true) + _dwTextSVG("filled in on the print", X(xm), Y((y0 + y1) / 2) - h2 * wpm * 0.35, h2 * wpm, 0, "c", "t", "#8A97A8");
+    return rect(G.sx0, G.fy0, G.fx1, G.fy1, "#E6ECF3", "#5F6E82", 1, ` class="dw-strip"`) + box(tb + m, G.fy1 - m, "LEGEND") + box(G.fy0 + m, tb, "TITLE BLOCK") + rect(G.fx0, G.fy0, G.fx1, G.fy1, "none", "#5F6E82", 1.4);
+  };
+  return {G, wpm, e, paper, X, Y, rect, edge, area:{minX:wx(G.fx0), minY:wy(G.fy0), maxX:wx(G.sx0), maxY:wy(G.fy1)}, all:{minX:wx(0), minY:wy(0), maxX:wx(G.W), maxY:wy(G.H)}};
+}
 function dwEdRenderPaper(){
   const E = _dwE; if(!E || !E.els || !E.els.paper) return;
-  const g = E.els.paper, stage = E.els.stage;
-  const on = E.view.sheet !== false && typeof dwSheetGeom === "function";
+  const g = E.els.paper, stage = E.els.stage, d = E.d, on = E.view.sheet !== false && typeof dwSheetGeom === "function", S = on ? _dwGridSheet() : null;
   if(stage) stage.classList.toggle("dw-onpaper", !!on);
-  if(!on){ g.innerHTML = ""; return; }
-  const d = E.d, o = dwOrigin(d), paper = d.paper || "A1";
-  let G, wpm, e;
-  try{ G = dwSheetGeom(d, paper); wpm = dwWpm(d); e = dwRefExt(d); }catch(err){ g.innerHTML = ""; return; }
-  if(!(wpm > 0) || !isFinite(wpm)) { g.innerHTML = ""; return; }
-  const A = G.area, cx = (e.minX + e.maxX) / 2, cy = (e.minY + e.maxY) / 2;
-  const X = px => cx + (px - (A.x + A.w / 2)) * wpm - o[0], Y = py => cy + (py - (A.y + A.h / 2)) * wpm - o[1];
-  const rect = (x0, y0, x1, y1, fill, stroke, sw, extra) => `<rect x="${_dwN(X(x0))}" y="${_dwN(Y(y0))}" width="${_dwN((x1 - x0) * wpm)}" height="${_dwN((y1 - y0) * wpm)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke"${extra || ""}/>`;
-  const th = 6 * wpm * G.f;
-  const ratio = dwPlotLabel(d);
-  g.innerHTML = rect(0, 0, G.W, G.H, "#FFFFFF", "#A9B4C2", 1, ` class="dw-paper"`)
-    + rect(G.fx0, G.fy0, G.fx1, G.fy1, "none", "#5F6E82", 1.4)
-    + rect(G.sx0, G.fy0, G.fx1, G.fy1, "#F2F5F9", "#5F6E82", 1)
-    + _dwTextSVG("TITLE BLOCK", X(G.sx0 + G.strip / 2), Y(G.fy0 + 30 * G.f), th, 0, "c", "m", "#9AA7B8", true)
-    + _dwTextSVG("LEGEND", X(G.sx0 + G.strip / 2), Y(G.fy1 - 60 * G.f), th, 0, "c", "m", "#9AA7B8", true)
-    + _dwTextSVG(`${paper} ${G.W} \u00D7 ${G.H} mm${ratio ? " \u00B7 " + ratio : ""}`, X(0), Y(G.H) + th * 0.7, th, 0, "l", "b", "#5F6E82", true);
+  if(!S) g.innerHTML = "";
+  else {
+    const G = S.G, th = 11 * S.wpm * G.f, ratio = dwPlotLabel(d);
+    g.innerHTML = S.rect(0, 0, G.W, G.H, "#FFFFFF", "#A9B4C2", 1, ` class="dw-paper"`) + S.edge()
+      + _dwTextSVG(`Sheet ${S.paper}, ${G.W} \u00D7 ${G.H} mm${ratio ? " \u00B7 " + ratio : ""}`, S.X(G.fx0), S.Y(G.H) + th * 0.5, th, 0, "l", "b", "#5F6E82", true);
+  }
+  // the grid of a blank sheet goes with the sheet, whatever changed it: a wall, Undo, the scale, the paper
+  if(!(d.bg && d.bg.fid) && !(E.bg && E.view.bg) && E.els.bg && E.frK && E.frK !== _dwGridKey(d, S, S ? S.e : dwRefExt(d))){ dwEdRenderFrame(S); if(E.els.sbar) dwEdScaleBar(); }
 }
 function _dwSysOn(sys){ const v = _dwE.view.sys[sys]; return v !== false; }
 function dwEdRenderContent(){

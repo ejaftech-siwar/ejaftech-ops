@@ -306,11 +306,33 @@ _dw3MdRack = function(K, it){
   const fc = typeof dwFeedCols === "function" && typeof _dw3 !== "undefined" && _dw3 && _dw3.d ? dwFeedCols(it, _dw3.d) : null;      // v380: the PDUs in the colours of the sources that feed them (145)
   if(!open) [[fc ? fc[0] || "anth" : "#C62828", -1], [fc ? fc[1] || "anth" : "#1565C0", 1]].forEach(([c, s]) => { const x = -dp / 2 + 0.08, z1 = base + 0.1, l = h - base - 0.3; K.box(g, x, s * (w / 2 - 0.045), z1, 0.045, 0.045, l, "blk"); K.box(g, x + 0.0225, s * (w / 2 - 0.045), z1 + l - 0.12, 0.003, 0.038, 0.06, c); if(pv) for(let z = z1 + 0.05; z < z1 + l - 0.16; z += 0.07) K.box(g, x + 0.023, s * (w / 2 - 0.045), z, 0.002, 0.026, 0.026, "anth"); });
   if(open) return {g, h};
-  // perforated doors front and back in their frames, the swing handle with its cylinder
-  const perf = K.F("#4A535C", "paint", "perf", "Perforated door"); [1, -1].forEach(s => { const n0 = g.children.length, x = s * (dp / 2 - 0.008), z1 = base + 0.004, l = h - base - 0.046; [-1, 1].forEach(q => K.box(g, x, q * (w / 2 - 0.022), z1, 0.018, 0.042, l, C, {r:0.003})); K.box(g, x, 0, z1, 0.018, w - 0.088, 0.045, C, {r:0.002}); K.box(g, x, 0, z1 + l - 0.03, 0.018, w - 0.088, 0.03, C, {r:0.002});
-    const m = K.box(g, x, 0, z1 + 0.045, 0.004, w - 0.088, l - 0.075, perf, {r:0}); m.material = _dwRdPerf(K); m.castShadow = true; if(s > 0){ K.box(g, dp / 2 + 0.006, w / 2 - 0.03, h * 0.47, 0.014, 0.026, 0.19, "blk", {r:0.005}); K.box(g, dp / 2 + 0.016, w / 2 - 0.03, h * 0.47 + 0.04, 0.012, 0.02, 0.13, "steel", {r:0.005}); K.cyl(g, dp / 2 + 0.015, w / 2 - 0.03, h * 0.47 + 0.02, 0.007, 0.006, "steel", "x"); g.children.slice(n0).forEach(q => { q.userData.mv = "rkd"; }); } });
+  // v384: the doors that were chosen, front and rear, in their frames; the swing handle with its cylinder
+  const Dr = rkdOf(it); if(!Dr) return {g, h}; if(!Dr.r) K.box(g, -dp / 2 + 0.006, 0, base + 0.004, 0.01, w - 0.02, h - base - 0.05, S, {r:0.003});
+  [[Dr.f, 1], [Dr.r, -1]].forEach(([q, s]) => {
+    if(!q || q.k === "none") return; const x = s * (dp / 2 - 0.008), z1 = base + 0.004, l = h - base - 0.046, y0 = w / 2 - 0.001; if(q.k === "cool") return _dwRdCool(K, g, dp, w, h, z1, l, q, C);
+    rkdLeaves(q, w, s).forEach(v => {
+      const n0 = g.children.length, a = Math.max(v.y0, -y0) + (v.y0 === 0 ? 0.0015 : 0), b = Math.min(v.y1, y0) - (v.y1 === 0 ? 0.0015 : 0), c = (a + b) / 2, W = b - a, st = 0.042;
+      if(q.k === "solid"){ K.box(g, x, c, z1, 0.018, W, l, S, {r:0.003}); if(pv) K.box(g, x + s * 0.0094, c, z1 + 0.05, 0.0012, W - 0.1, l - 0.1, C, {r:0}); }
+      else {
+        [a + st / 2, b - st / 2].forEach(y => K.box(g, x, y, z1, 0.018, st, l, C, {r:0.003})); K.box(g, x, c, z1, 0.018, W - 2 * st, 0.045, C, {r:0.002}); K.box(g, x, c, z1 + l - 0.03, 0.018, W - 2 * st, 0.03, C, {r:0.002});
+        if(q.k === "glass"){ const m = K.box(g, x, c, z1 + 0.045, 0.005, W - 2 * st, l - 0.075, K.gl("#2A3540", 0.34, "Glass, rack door"), {r:0}); m.castShadow = false; if(pv) [a + st, b - st].forEach(y => K.box(g, x + s * 0.0035, y, z1 + 0.045, 0.004, 0.006, l - 0.075, "blk", {r:0})); }
+        else { const m = K.box(g, x, c, z1 + 0.045, 0.004, W - 2 * st, l - 0.075, K.F("#4A535C", "paint", "perf", "Perforated door"), {r:0}); m.material = _dwRdPerf(K); m.castShadow = true; }
+      }
+      if(v.lock && (s > 0 || pv)){ const e = v.hinge < 0 ? v.y1 - 0.03 : v.y0 + 0.03, X = s * dp / 2; K.box(g, X + s * 0.006, e, h * 0.47, 0.014, 0.026, 0.19, "blk", {r:0.005}); K.box(g, X + s * 0.016, e, h * 0.47 + 0.04, 0.012, 0.02, 0.13, "steel", {r:0.005}); K.cyl(g, X + s * 0.015, e, h * 0.47 + 0.02, 0.007, 0.006, "steel", "x"); }
+      if(s > 0) g.children.slice(n0).forEach(m => { m.userData.mv = v.hinge < 0 ? "rkd" : "rkd2"; });      // it opens in the tour (96) and in the model (128)
+    });
+  });
   return {g, h};
 };
+// v384: a door with a water coil in place of the rear door: its case, the fins behind a grille, two hoses to the floor
+function _dwRdCool(K, g, dp, w, h, z1, l, q, C){
+  const t = q.d / 1000, x = -dp / 2 - t / 2, xb = -dp / 2 - t, pv = K.det() > 1, F = K.F("#AEB6BC", "galv", "", "Cooling fins");
+  [-1, 1].forEach(s => K.box(g, x, s * (w / 2 - 0.0255), z1, t, 0.05, l, C, {r:0.004})); K.box(g, x, 0, z1, t, w - 0.101, 0.07, C, {r:0.003}); K.box(g, x, 0, z1 + l - 0.05, t, w - 0.101, 0.05, C, {r:0.003});
+  K.box(g, xb + t * 0.55, 0, z1 + 0.07, 0.04, w - 0.101, l - 0.12, F, {r:0}); if(pv) for(let i = 1; i < 12; i++) K.box(g, xb + t * 0.55 - 0.021, 0, z1 + 0.07 + (l - 0.12) * i / 12, 0.003, w - 0.101, 0.004, "anth", {r:0});
+  const m = K.box(g, xb + 0.006, 0, z1 + 0.07, 0.004, w - 0.101, l - 0.12, K.F("#4A535C", "paint", "perf", "Perforated door"), {r:0}); m.material = _dwRdPerf(K); m.castShadow = true;
+  [["#1565C0", 0.05], ["#C62828", 0.11]].forEach(([c, o]) => { const y = w / 2 - 0.03 - o, r = 0.016; K.cyl(g, xb - 0.018, y, z1 + 0.06, 0.02, 0.03, "steel", "x"); K.tube(g, [[xb - 0.03, y, z1 + 0.06], [xb - 0.07, y, z1 + 0.05], [xb - 0.085, y, 0.012], [xb - 0.085, y, 0]], r, "blk", {bend:0.04, seg:pv ? 10 : 6}); K.cyl(g, xb - 0.046, y, z1 + 0.057, r + 0.003, 0.012, c, "x"); });
+  K.box(g, xb - 0.006, -w / 2 + 0.03, h * 0.47, 0.014, 0.026, 0.19, "blk", {r:0.005}); if(pv) K.box(g, xb - 0.016, -w / 2 + 0.03, h * 0.47 + 0.04, 0.012, 0.02, 0.13, "steel", {r:0.005});
+}
 function _dwRdPerf(K){ if(K.perf) return K.perf; const m = K.mat("#59636D", {transparent:true, opacity:0.62, depthWrite:false}); m.name = "Perforated door"; m.userData = {rl:{m:"paint", tx:"perf"}}; return (K.perf = m); }
 // v365: the screens of solar devices
 const _dwRdPv0 = _dw3PvModel;

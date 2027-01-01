@@ -408,28 +408,42 @@ function dwRk3Model(it, d, o){
     _dwRk3Pic(g, cv, "rk_tag", xf + 0.0015, -tw / 2, tw / 2, H - 0.037, H - 0.037 + th, false);
   }
   // ── doors ──
-  if(!open2 && !open4 && O.door !== "hidden"){
+  const Dr = rkdOf(it);      // v384: the kind of each door, one or two leaves (42)
+  if(Dr && O.door !== "hidden"){
     const ang = O.door === "open" ? -100 * Math.PI / 180 : 0, dh = H - base - 0.05, dz = base + 0.005;
-    const mkDoor = (hx, hy, dirY, rearDoor) => {
-      const pv = new T.Group(); pv.position.set(hx, hy - (ang ? dirY * 0.024 : 0), 0); pv.rotation.z = ang; g.add(pv);      // an open door stands clear of the post beside it
-      const sx = rearDoor ? 0.011 : -0.011, Wd = W - 0.006, yc = dirY * Wd / 2;
+    const mkDoor = (hx, hy, dirY, rearDoor, q, lock) => {
+      const turn = ang * dirY * (rearDoor ? -1 : 1);
+      const pv = new T.Group(); pv.position.set(hx, hy - (ang ? dirY * 0.024 : 0), 0); pv.rotation.z = turn; g.add(pv);      // an open door stands clear of the post beside it
+      const sx = rearDoor ? 0.011 : -0.011, Wd = (q.two ? W / 2 : W) - 0.006, yc = dirY * Wd / 2;
       // frame bars
       K.box(pv, sx, yc, dz, 0.022, Wd, 0.03, frame); K.box(pv, sx, yc, dz + dh - 0.03, 0.022, Wd, 0.03, frame);
       K.box(pv, sx, dirY * 0.015, dz, 0.022, 0.03, dh, frame); K.box(pv, sx, dirY * (Wd - 0.015), dz, 0.022, 0.03, dh, frame);
-      if(out) K.box(pv, sx, yc, dz + 0.03, 0.018, Wd - 0.06, dh - 0.06, "#BCC2C9");
-      else if(rearDoor) K.box(pv, sx, yc, dz + 0.03, 0.006, Wd - 0.06, dh - 0.06, "#2B3036", {op:0.55});       // perforated steel
-      else K.box(pv, sx, yc, dz + 0.03, 0.006, Wd - 0.06, dh - 0.06, "#30404F", {op:0.3});                     // smoked glass
+      if(q.k === "solid") K.box(pv, sx, yc, dz + 0.03, 0.018, Wd - 0.06, dh - 0.06, out ? "#BCC2C9" : "#3A424A");
+      else if(q.k === "glass") K.box(pv, sx, yc, dz + 0.03, 0.006, Wd - 0.06, dh - 0.06, "#30404F", {op:0.3});      // smoked glass
+      else { const m = K.box(pv, sx, yc, dz + 0.03, 0.004, Wd - 0.06, dh - 0.06, "#2B3036", {op:0.55}), tx = _dwRk3Mesh(Wd - 0.06, dh - 0.06); if(m && tx) m.material = tx; }      // perforated steel
       // handle and lock on the free edge
       const hxo = rearDoor ? -0.026 : 0.026;
-      K.box(pv, sx + hxo, dirY * (Wd - 0.05), dz + dh * 0.46, 0.02, 0.022, 0.18, "#B0B6BC"); if(ang) pv.traverse(lit);      // v375: an open door throws no shadow over the names
+      if(lock) K.box(pv, sx + hxo, dirY * (Wd - 0.05), dz + dh * 0.46, 0.02, 0.022, 0.18, "#B0B6BC"); if(ang) pv.traverse(lit);      // v375: an open door throws no shadow over the names
     };
-    mkDoor(D / 2, -W / 2, 1, false);                                                         // front, hinged on the left
-    if(!wall) mkDoor(-D / 2, W / 2, -1, true);                                               // rear, hinged on its left
+    [[Dr.f, 1], [Dr.r, -1]].forEach(([q, s]) => {
+      if(!q || q.k === "none") return;
+      if(q.k === "cool"){      // a door with a water coil: its case behind the rack, fins, two hoses
+        const t = q.d / 1000, x = -D / 2 - t / 2; [-1, 1].forEach(b => K.box(g, x, b * (W / 2 - 0.025), dz, t, 0.05, dh, frame)); K.box(g, x, 0, dz, t, W - 0.1, 0.07, frame); K.box(g, x, 0, dz + dh - 0.05, t, W - 0.1, 0.05, frame); K.box(g, x, 0, dz + 0.07, 0.04, W - 0.1, dh - 0.12, "#98A3AB");
+        for(let i = 1; i < 24; i++) K.box(g, x - 0.022, 0, dz + 0.07 + (dh - 0.12) * i / 24, 0.004, W - 0.1, 0.004, "#5E6A73"); [["#1565C0", 0.07], ["#C62828", 0.14]].forEach(([c, o]) => { K.cyl(g, -D / 2 - t - 0.03, W / 2 - o, dz + 0.05, 0.016, 0.06, c, "x"); K.cyl(g, -D / 2 - t - 0.06, W / 2 - o, 0, 0.016, dz + 0.06, "#20262C", "z"); }); return;
+      }
+      rkdLeaves(q, W, s).forEach(v => mkDoor(s * D / 2, v.hinge * W / 2, -v.hinge, s < 0, q, v.lock));      // one leaf: hinged on the left as one stands before it
+    });
   }
   g.traverse(m => { if(m.isMesh){ m.castShadow = !m.userData.lit && !(m.material && (m.material.transparent || m.material.name === "rk_in")); m.receiveShadow = true; } });
   return {g, G, W, D, H, units:Rs};
 }
 
+// v384: round holes in sheet steel, for a door of that width and height; they can be seen through
+let _dwRk3Ms = null;
+function _dwRk3Mesh(w, h){
+  const T = THREE; if(typeof document === "undefined") return null; if(!_dwRk3Ms){ const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext && c.getContext("2d"); if(!x || !x.createRadialGradient) return null; x.fillStyle = "#2B3036"; x.fillRect(0, 0, 64, 64); x.globalCompositeOperation = "destination-out"; [[16, 16], [48, 16], [0, 48], [32, 48], [64, 48]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 12.5, 0, 6.3); x.fill(); }); x.globalCompositeOperation = "source-over"; _dwRk3Ms = c; }
+  const t = new T.CanvasTexture(_dwRk3Ms); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(Math.max(1, Math.round(w / 0.022)), Math.max(1, Math.round(h / 0.022))); t.anisotropy = 8; const m = new T.MeshLambertMaterial({map:t, transparent:true, opacity:0.98, side:T.DoubleSide, depthWrite:false}); m.name = "Perforated door"; return m;
+}
 // ── A scene to photograph the model in, without the 3D view ─────────────────
 function _dwRk3Scene(Mo){
   const T = THREE, scene = new T.Scene();
@@ -752,7 +766,7 @@ function dwRk3Compose(P, d, pg, opt){
     let y = (pre.noGL ? L.top - 40 * z : L.top - PL.h - 7 * z) - 4.5 * z; const R = PL.B.rows, cw = PL.two ? (L.w - 6 * z) / 2 : L.w;
     if(R.length){ H3("RACK BUDGET", L.x0, y); y -= 2 * z; const e = _dwRk3Table(P, DW_RK3_BCOLS, R.slice(0, PL.n), L.x0, y, cw, PL.rh, z); if(PL.two) _dwRk3Table(P, DW_RK3_BCOLS, R.slice(PL.n), L.x0 + cw + 6 * z, y, cw, PL.rh, z); y = e - 2 * z; }
     PL.say.forEach(([bad, l, one], i) => { const v = y - (i + 0.5) * 3.9 * z, c = bad ? "#C62828" : DW_MUTE; if(one){ P.style({fill:c, stroke:null}); P.circle(L.x0 + 1.4 * z, v, 0.75 * z); } P.text(PL.more && i === PL.say.length - 1 ? dwFitText(l + " …", L.w - 5 * z, 2.6 * z) : l, L.x0 + 4 * z, v, {size:2.6 * z, va:"m", color:c}); });
-    foot(`Pictures not to scale, ${DW_RK3_DOOR[X.door].toLowerCase()}. Every unit with its real front, every cord where it is plugged.`);
+    foot(`Pictures not to scale, ${DW_RK3_DOOR[X.door].toLowerCase()}${(D => D && D.set ? ` (${rkdSay(it)})` : "")(rkdOf(it))}. Every unit with its real front, every cord where it is plugged.`);
   } else if(pg.k === "patch"){
     PL = _dwRk3Places(it, d, paper, X, asp); pg.w.forEach(([u, i]) => { pic("close" + i, `U${u[0]} TO U${u[1]}, STRAIGHT FROM THE FRONT`); pic("near" + i, ""); });
     if(!pg.i){

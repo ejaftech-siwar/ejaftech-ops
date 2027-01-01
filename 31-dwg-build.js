@@ -404,6 +404,15 @@ function dwArchTap(g, dbl){
   }
 }
 // ── Walls ──
+// v384: on a plan seen from far off, a tap meant for something else drew a wall of 260 m, and the sheet went from 1:50 to 1:500. A tap that would make
+// a wall of more than 50 m and more than four times as long as all that is drawn is asked for twice, at the same place. Not the first walls of a
+// drawing, not on a large site, and not a length that is typed.
+function _dwAFar(a, b){
+  const E = _dwE, u = dwUpm(E.d) || 1, L = Math.hypot(b[0] - a[0], b[1] - a[1]) / u, was = E.far; E.far = null; if(!(L > 50)) return false;
+  const c = dwContentExt(E.d, true), S = c ? Math.max(c.maxX - c.minX, c.maxY - c.minY) / u : 0; if(!(S > 0) || L <= 4 * S) return false;
+  if(was && Date.now() - was.t < 20000 && Math.hypot(b[0] - was.p[0], b[1] - was.p[1]) * E.s < 44) return false;
+  E.far = {p:b, t:Date.now()}; toast(`That would be ${dwFmtM(L, 0)} m, and all that is drawn is ${dwFmtM(Math.ceil(S), 0)} m across. Tap the same place again to draw it, or zoom in first`, 6500); dwEdRenderTmp(); return true;
+}
 function dwAWallTap(g, dbl, px){
   const E = _dwE, T = E.tmp && E.tmp.kind === "wall" ? E.tmp : null;
   if(T && dbl && T.ids.length) return dwArchFinish();
@@ -413,6 +422,7 @@ function dwAWallTap(g, dbl, px){
   if(!T || !T.pts.length){ E.tmp = {kind:"wall", pts:[dwRound(p[0], 4), dwRound(p[1], 4)], ids:[]}; dwEdRenderTmp(); dwEdModeHint(); return; }
   const u = dwUpm(E.d) || 1;
   if(Math.hypot(p[0] - from[0], p[1] - from[1]) < u * 0.01) return;
+  if(_dwAFar(from, p)) return;
   dwAWallSeg(from, p);
   // back on the first corner: the outline is closed
   if(T.ids.length >= 2 && Math.hypot(p[0] - T.pts[0], p[1] - T.pts[1]) < u * 0.005) dwArchFinish();
@@ -467,6 +477,7 @@ function dwAWallRectTap(g, px){
   const p = dwAPick(g.w, {px});
   E.hover = null;
   if(!T){ E.tmp = {kind:"wrect", pts:[dwRound(p[0], 4), dwRound(p[1], 4)]}; dwEdRenderTmp(); dwEdModeHint(); return; }
+  if(_dwAFar([T.pts[0], T.pts[1]], p)) return;
   dwAWallRect([T.pts[0], T.pts[1]], p);
 }
 window.dwAWallRectBy = function(){
