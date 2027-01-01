@@ -53,6 +53,8 @@ What the work on real sites asked for: plans that exist already and get their ra
 
 ### 5. The systems from the general view (159)
 - **3D, Systems, Try the systems**: doors and cards, fire, gas, cameras, power, leak, light, without walking. Touch a door or a device, or take it from the list of devices. Floors of a building are opened one by one. A person can be put in and sent about.
+- Leaving the walk while something runs (an alarm, a countdown, a mains failure) no longer ends it: it goes on in the general view until **End the trial**. When nothing was tried, leaving the walk ends the simulation as before.
+- Put right (112): the cones round an open manhole stayed in the picture when the 3D view was built again while they stood there.
 
 ### 6. A calm view, and its colours (160, 116, 71, 98)
 - The camera follows a finger softly instead of jumping with it; the steps between pictures are evened out; behind the figure it slides along walls. Measured with a software chip for 3D on four ways through the same room: the jolts of the camera are 4 to 17 times smaller than in v381; turning with a finger, those of the turn are 4 times smaller.
@@ -77,6 +79,7 @@ What the work on real sites asked for: plans that exist already and get their ra
 ### Checks
 - `tests/checks-v382.cjs`, all with invented rooms, photos and videos that are worked out from figures. `browser-test` plays a video made in the page through the window and holds a finger on the app.
 - `tap-through` opens the new windows: heights, Data Center in Add, the plan from photos.
+- Five parts of `browser-test` (v362 to v366) expected a running test to end with the walk. They now check that it goes on in the general view, and that nothing of it is left once the trial is ended.
 - `checks-v381` asked for 153 as the last file with the mark that the part is whole; it is 161 now, which `checks-v382` asks for.
 
 ### Known limits
