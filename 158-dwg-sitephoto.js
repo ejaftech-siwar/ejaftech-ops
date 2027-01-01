@@ -41,23 +41,23 @@ const _svPhoto = id => { const s = _svD(); return s && s.ph.find(p => p.id === i
 const _svCol = use => (typeof SP_K !== "undefined" && SP_K[use] || {}).c || "";
 function svH(r){ const s = _svD(); return Number(r && r.h) > 0 ? Number(r.h) : s && Number(s.H) > 0 ? Number(s.H) : 0; }
 // A change: one step back in the editor's undo, and kept with the drawing
-function svDo(f, quiet){ if(!_sv || !_sv.E.canEdit) return; dwEdBegin(); f(_svD()); _sv.fit = null; dwEdChanged({noRender:1}); if(!quiet) svAgain(); }
+function svDo(f, quiet){ if(!_sv || !_sv.E.canEdit) return; dwEdBegin(); f(_svD()); if(_sv.fit && _sv.tab === "pl") _sv.old = _sv.fit; _sv.fit = null; dwEdChanged({noRender:1}); if(!quiet) svAgain(); }
 
 // ── The window ──────────────────────────────────────────────────────────────
 window.svOpen = function(o){
   const E = _dwE; if(!E || !E.d) return; const d = E.d; if(!E.canEdit && !(d.svy && d.svy.ph.length)) return toast("This drawing cannot be changed"); if(!dwUpm(d)) return toast("Set the scale of the drawing first");
   if(!d.svy) d.svy = {v:1, t:0.2, te:0.25, H:null, ph:[], rm:[]}; if(typeof dwSheetClose === "function") dwSheetClose();
   _sv = {E, did:E.id, tab:"ph", ph:"", md:"c", sel:"", sug:null, fit:null, alt:0, last:"", wl:{}, mem:new Map(), rm:"", busy:""}; if(o && o.room){ _sv.tab = "rm"; _sv.rm = o.room; } if(o && o.tab) _sv.tab = o.tab;
-  const L = dwLayOpen("svw", "Plan from photos", dwTitleOf(d), {cls:"svw", stage:`<canvas id="svCv"></canvas><video id="svVid" controls playsinline muted style="display:none"></video>`, onSize:svSize, onClose:() => { const S = _sv; if(S) sxDrop(S); _sv = null; if(S) S.mem.clear(); if(_dwE) { dwEdRenderContent(); if(typeof dwEdPanel === "function") dwEdPanel(); } }});
-  const b = L.ov.querySelector(".dw-top .dw-ib"); if(b) b.setAttribute("onclick", "svBack()"); _svBind(L.ov.querySelector("#svCv")); L.ctl.addEventListener("keydown", _svKey); svAgain();
+  const L = dwLayOpen("svw", "Plan from photos", dwTitleOf(d), {cls:"svw", stage:`<canvas id="svCv"></canvas><video id="svVid" controls playsinline muted style="display:none"></video>`, onSize:svSize, onKey:_svKey, onClose:() => { const S = _sv; if(S) sxDrop(S); _sv = null; if(S) S.mem.clear(); if(_dwE) { dwEdRenderContent(); if(typeof dwEdPanel === "function") dwEdPanel(); } }});
+  const b = L.ov.querySelector(".dw-top .dw-ib"); if(b) b.setAttribute("onclick", "svBack()"); _svBind(L.ov.querySelector("#svCv")); svAgain();
 };
 // "Next" on the keyboard goes from width to length to height, "Done" puts the keyboard away
-function _svKey(e){ const a = e.target; if(e.key !== "Enter" || !a || a.tagName !== "INPUT" || a.type !== "text") return; e.preventDefault(); const b = a.closest(".sv-m3"), L = b ? [...b.querySelectorAll("input")] : [], n = L[L.indexOf(a) + 1]; if(n){ n.focus(); n.select(); } else a.blur(); }
+function _svKey(e){ const a = e.target; if(e.key === "Escape"){ svBack(); return true; } if(e.key !== "Enter" || !a || a.tagName !== "INPUT" || a.type !== "text") return false; const b = a.closest(".sv-m3"), L = b ? [...b.querySelectorAll("input")] : [], n = L[L.indexOf(a) + 1]; if(n){ n.focus(); n.select(); } else a.blur(); return true; }
 // What is being typed counts, also when one leaves by the phone's Back, which takes no field the focus
 function svKeep(){ const a = document.activeElement, L = _dwLay; if(L && L.id === "svw" && a && a.tagName === "INPUT" && L.ctl.contains(a)) try{ a.blur(); }catch(e){} }
 window.svBack = function(){ svKeep(); if(_sv && _sv.ph) return svShotClose(); if(_sv && _sv.vd) return sxClose(); dwLayClose(); };
 { const f0 = dwLayPop; dwLayPop = function(){ if(!_dwLaySkip) svKeep(); if(!_dwLaySkip && _dwLay && _dwLay.id === "svw" && _sv && (_sv.ph || _sv.vd)){ try{ history.pushState({dwx:"svw"}, ""); }catch(e){} svBack(); return true; } return f0(); }; }
-window.svTab = function(t){ if(!_sv) return; svKeep(); _sv.tab = t; if(t === "pl"){ _sv.fit = null; _sv.asked = null; } svAgain(); };
+window.svTab = function(t){ if(!_sv) return; svKeep(); _sv.tab = t; if(t === "pl"){ _sv.fit = null; _sv.old = null; _sv.asked = null; } svAgain(); };
 function svAgain(){
   const S = _sv, L = _dwLay; if(!S || !L || L.id !== "svw" || uiHeld(svAgain)) return; const c = L.ctl; L.ov.classList.toggle("pic", !!(S.ph || S.vd)); L.ov.classList.toggle("vid", !S.ph && !!S.vd); const t = L.ov.querySelector(".dw-t1"); if(S.ph){ const p = _svPhoto(S.ph), r = p && _svRoom(p.r); if(t) t.textContent = r ? svRoomNm(r) : "Photo"; svPutIn(c, "p" + S.ph, svShotHTML()); svSize(); return; }
   if(S.vd){ if(t) t.textContent = "Video of the site"; svPutIn(c, "v", svVideoHTML()); return; }
@@ -311,7 +311,9 @@ window.svRoomDel = async function(id){ const S = _sv, r = _svRoom(id); if(!r || 
 
 // ── 3 Plan ──────────────────────────────────────────────────────────────────
 function svWork(){
-  const S = _sv; if(!S) return; const s = _svD(), R = s.rm.filter(r => !svLacks(r).length).map(r => { const P = sgPoly(r); let a = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }); return {id:r.id, nm:r.nm, no:r.no, use:r.use, h:svH(r) || 3, P, area:Math.abs(a) / 2, op:r.op, bk:r.bk || {}, ds:P.length - 1}; }); let F = null; if(R.length){ try{ F = sgFit(R, s.t || 0.2); }catch(e){ console.warn("fit", e); } } S.fit = {R, F}; S.alt = 0; svTake3(); svAgain();
+  const S = _sv; if(!S) return; const s = _svD(), R = s.rm.filter(r => !svLacks(r).length).map(r => { const P = sgPoly(r); let a = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }); return {id:r.id, nm:r.nm, no:r.no, use:r.use, h:svH(r) || 3, P, area:Math.abs(a) / 2, op:r.op, bk:r.bk || {}, ds:P.length - 1}; }); let F = null; if(R.length){ try{ F = sgFit(R, s.t || 0.2); }catch(e){ console.warn("fit", e); } }
+  // the arrangement one chose stays when a measure is corrected
+  const was = S.old && S.old.F && S.old.F.best.length ? S.old.F.best[S.alt % S.old.F.best.length] : null, off = b => { let s = 0; was.put.forEach((p, id) => { const q = b.put.get(id); s += q ? (q.k === p.k ? 0 : 5) + Math.min(5, Math.hypot(q.x - p.x, q.y - p.y)) : 5; }); return s; }; S.fit = {R, F}; S.old = null; S.alt = was && F && F.best.length ? F.best.map((b, i) => [off(b), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1] : 0; svTake3(); svAgain();
 }
 // The chosen arrangement as walls, doors, windows, columns and rooms, in metres
 function svTake3(){
@@ -334,7 +336,7 @@ function svCheckHTML(D){ const L = svCheck(D), part = (k, t, c) => { const A = L
 window.svAlt = function(k){ if(_sv && !_sv.fit) svWork(); const S = _sv, T = S && S.fit; if(!T || !T.F) return; S.alt = (S.alt + k + T.F.best.length) % T.F.best.length; svTake3(); svAgain(); };
 window.svTurn = function(){ const S = _sv; if(!S || !S.E.canEdit) return; const T = S.fit; svDo(s => { s.rot = ((s.rot || 0) + 1) % 4; }, 1); S.fit = T; svTake3(); svAgain(); };
 function svPlanHTML(){
-  const S = _sv, s = _svD(), T = S.fit, D = T && T.D, ed = S.E.canEdit, miss = s.rm.filter(r => svLacks(r).length); if(!s.rm.length) return `<div class="dwx-n">There is no room yet. Say which room your photos show, or type a room.</div><div class="dwx-btns"><button type="button" class="btn btn-primary" onclick="svTab('ph')">To the photos</button><button type="button" class="btn btn-secondary" onclick="svNoPh()">⌨ Type the rooms</button></div>`;
+  const S = _sv, s = _svD(), T = S.fit || S.old, D = T && T.D, ed = S.E.canEdit, miss = s.rm.filter(r => svLacks(r).length); if(!s.rm.length) return `<div class="dwx-n">There is no room yet. Say which room your photos show, or type a room.</div><div class="dwx-btns"><button type="button" class="btn btn-primary" onclick="svTab('ph')">To the photos</button><button type="button" class="btn btn-secondary" onclick="svNoPh()">⌨ Type the rooms</button></div>`;
   // The measures a room lacks are asked for right here. A room that was asked for stays in the list while one is on this page: its height may still be to come
   const was = S.asked || (S.asked = new Set()); miss.forEach(r => was.add(r.id)); const A = s.rm.filter(r => was.has(r.id)), ask = A.length ? `<div class="${miss.length ? "sv-need" : "sv-in"}" data-k="ask">${A.map(r => { const k = svLacks(r); return `<div data-k="a_${r.id}"><b>${_dwEsc(svRoomNm(r))} ${k.length ? "is left out." : "is in the plan."}</b> ${k.length ? `Still needed: ${_dwEsc(k.join(" and "))}. ` : ""}<button type="button" class="sv-lk" onclick="_svGo('${r.id}')">More about this room</button>${ed ? svSizeHTML(r) : ""}</div>`; }).join("")}</div>` : ""; if(!T) return ask + `<div class="sv-busy">Working out how the rooms fit together…</div>`;
   const pic = D ? dwPlanThumb(_dwDefaults({id:"_sv", title:"", upm:1, units:"m", org:[0, 0], paper:"A2", scale:-1, sym:6, txt:2.2, walls:D.walls, opens:D.opens.map(o => Object.assign({}, o)), rooms:D.rooms.map(r => r.o), cols:D.cols, items:[], cables:[], zones:[], notes:[], grids:[], dims:[], fx:[]}), {w:400, h:300}) : "", n = T.F ? T.F.best.length : 0, G = D ? D.rooms.length : 0;

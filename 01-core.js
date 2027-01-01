@@ -1866,7 +1866,7 @@ const _ptCls = n => (n.getAttribute("class") || "").split(" ")[0];
 function _ptSame(a, b){
   if(a.nodeType !== b.nodeType) return false;
   if(a.nodeType !== 1) return true;
-  return a.tagName === b.tagName && _ptCls(a) === _ptCls(b) && a.getAttribute("type") === b.getAttribute("type") && (a.tagName.toLowerCase() !== "svg" || a.outerHTML === b.outerHTML);
+  return a.tagName === b.tagName && (_ptCls(a) === _ptCls(b) || b.hasAttribute("data-k")) && a.getAttribute("type") === b.getAttribute("type") && (a.tagName.toLowerCase() !== "svg" || a.outerHTML === b.outerHTML);
 }
 function _ptNode(a, b){
   if(a.nodeType !== 1){ if(a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
@@ -1916,7 +1916,7 @@ function uiPatch(el, html){ const b = el.cloneNode(false); b.innerHTML = html; _
     L = L.filter(q => !q.disabled && q.getClientRects().length); if(L.length < 2 || x == null) return L[0] || null;
     const far = q => { const r = q.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y); }; return L.sort((a, b) => far(a) - far(b))[0];
   };
-  const into = t => { try{ t.focus({preventScroll:true}); }catch(_){} if(t.tagName === "SELECT") try{ t.showPicker(); }catch(_){} };
+  const into = (t, quiet) => { try{ t.focus({preventScroll:true}); }catch(_){} if(t.tagName === "SELECT" && !quiet) try{ t.showPicker(); }catch(_){} };
   let P = null;
   window.addEventListener("mousedown", e => {
     P = null; if(e.button) return; _uiPr.on = true;
@@ -1935,6 +1935,16 @@ function uiPatch(el, html){ const b = el.cloneNode(false); b.innerHTML = html; _
       else if(!/\b(delete|remove|clear)\b|^[\u00D7\u2715\u2716]$/i.test(says(t) + " " + (t.getAttribute("aria-label") || ""))) t.click();      // what takes something away waits for a tap of its own
     }, 0);
   }, true);
+  // A window that is drawn anew a moment later takes the field that has the cursor by then. Its new one gets the cursor, and what was begun in it. Not
+  // after "Done": a field that has told its value was finished with. And nothing that was typed goes into a field that shows something else
+  let F = null; const ob = typeof MutationObserver === "function" ? new MutationObserver(() => {
+    const f = F; if(!f || f.e.isConnected) return; F = null; ob.disconnect(); const n = document.activeElement; if(f.done || n && n !== document.body) return;
+    const t = twin(f.e), txt = f.e.tagName !== "SELECT" && f.e.value !== f.e.defaultValue; if(!t || !isF(t) || txt && t.defaultValue !== f.e.defaultValue) return;
+    into(t, true); if(txt) try{ t.select(); document.execCommand("insertText", false, f.e.value); }catch(_){}
+  }) : null;
+  window.addEventListener("focusin", e => { const a = e.target; if(ob && isF(a)){ F = {e:a, done:false}; ob.observe(document.body, {childList:true, subtree:true}); } }, true);
+  window.addEventListener("focusout", e => { if(F && e.target === F.e && F.e.isConnected){ F = null; ob.disconnect(); } }, true);
+  window.addEventListener("change", e => { if(F && e.target === F.e) F.done = true; }, true);
   // From field to field by the keyboard (Next, Tab): the field one goes to went away with the window that was drawn anew
   window.addEventListener("focusin", e => {
     const a = e.target; if(!isF(a) || a._uiNext) return; a._uiNext = true;

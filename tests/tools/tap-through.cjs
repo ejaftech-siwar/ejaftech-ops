@@ -19,7 +19,7 @@ const one = () => new Promise(done => {
     clearTimeout(clock); const line = t.split("\n").find(l => l.startsWith('{"taps"')), L = []; let note = "";
     if(line){ const o = JSON.parse(line); taps += o.taps; fields += o.sel || 0; L.push(...o.errs, ...o.bad.map(b => "BAD HANDLER | " + b)); note = `${o.taps} taps` + (o.sel ? `, ${o.sel} fields and choices` : "") + (o.per && o.per.cut ? ", stopped at its time" : ""); }
     if(!line || code) L.push(...new Set(t.split("\n").filter(l => /^(ERROR|FAILED|LEFT|Not finished)/.test(l) || !line && l).slice(-8)), ...(line ? [] : ["no result"]));
-    faults += L.length; console.log(`${L.length ? "✗" : "✓"} ${part}  ${note}`); L.forEach(l => console.log("    " + l)); done(true);
+    faults += L.length; console.log(`${L.length ? "✗" : "✓"} ${part}  ${note}`); L.forEach(l => console.log("    " + l)); if(line) (JSON.parse(line).gone || []).forEach(l => console.log("    (no more there after the change: " + l + ")")); done(true);
   });
 });
 (async () => {
