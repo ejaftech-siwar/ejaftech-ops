@@ -1,0 +1,44 @@
+# Pictures of the screens with invented records, for the written guide. Only on this branch.
+name: Guide pictures
+on:
+  push:
+    branches: [claude/project-thread-p63h45]
+permissions:
+  contents: read
+env:
+  NODE_PATH: ${{ github.workspace }}/../girek-test/node_modules
+jobs:
+  pics:
+    name: Pictures ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {part: app1, W: 402, H: 874, DPR: 2}
+          - {part: app2, W: 402, H: 874, DPR: 2}
+          - {part: dr1, W: 402, H: 874, DPR: 2}
+          - {part: dr2, W: 402, H: 874, DPR: 2}
+          - {part: wide, W: 1280, H: 800, DPR: 1.5}
+          - {part: 3da, W: 1280, H: 800, DPR: 1}
+          - {part: 3db, W: 1280, H: 800, DPR: 1}
+          - {part: 3dc, W: 1280, H: 800, DPR: 1}
+          - {part: pan, W: 402, H: 874, DPR: 1.5}
+          - {part: walk, W: 402, H: 874, DPR: 1.5}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the test browser and three.js
+        run: |
+          mkdir -p ../girek-test && cd ../girek-test && npm init -y > /dev/null
+          npm install --no-audit --no-fund three@0.149.0 playwright@1
+          npx playwright install --with-deps chromium
+      - name: Take the pictures
+        env:
+          W: ${{ matrix.W }}
+          H: ${{ matrix.H }}
+          DPR: ${{ matrix.DPR }}
+        run: timeout 1200 node tests/guide/run.cjs tests/guide/guide.js ${{ matrix.part }} || true
