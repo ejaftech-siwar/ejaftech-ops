@@ -110,7 +110,7 @@ function _dwVtRail(R, V, In, u){
 }
 function dwVtOf(E, X){
   const key = String(X.o.area || ""), H = E.d.bld ? dwBldHt(E.d) : Math.max(2.4, X.o.h + 0.2), u = X.u;
-  if(X.gBg !== E.bg || X.gKey !== key){ X.gBg = E.bg; X.gKey = key; X.G = _dwBgGeo(E.bg, u, X.o.area); }
+  const src = typeof _dwWlBg === "function" && _dwWlBg(E) || E.bg; if(X.gBg !== src || X.gKey !== key){ X.gBg = src; X.gKey = key; X.G = _dwBgGeo(src, u, X.o.area); }
   const F = E.d.bld && typeof dwBldFloors === "function" ? dwBldFloors(E.d.bld.id) : [], me = F.findIndex(d => d.id === E.id), last = F.length > 1 && me === F.length - 1;
   X.V = _dwVtRead(X.G, u, X.R, X.In, H, {top:last || !!(E.d.bld && E.d.bld.rf)}); _dwVtRail(X.R, X.V, X.In, u);
   // the same stair or lift on a floor that has it already: it stands the same way there
@@ -289,7 +289,7 @@ window.dwFlSave = async function(){
 function dwFlWait(d){
   const b = d && d.bld; if(!b || !d.bg || !d.bg.fid || d.bg.kind !== "dxf" || !d.bg.nw) return []; const rv = String(b.rv || ""), out = [];
   if(!(d.walls || []).length && !rv.includes("w")) out.push("walls");
-  if(d.bg.cad && !(d.items || []).length && !(d.cad && (d.cad.hd || []).length) && !rv.includes("d")) out.push("devices");
+  if(d.bg.cad && !d.bg.pdf && !(d.items || []).length && !(d.cad && (d.cad.hd || []).length) && !rv.includes("d")) out.push("devices");
   return out;
 }
 function dwFlWaiting(id){ const F = dwBldRaw(id).map(d => (_dwE && _dwE.id === d.id ? _dwE.d : d)), W = [], D = [], P = []; F.forEach(d => { const w = dwFlWait(d); if(w.includes("walls")) W.push(d); if(w.includes("devices")) D.push(d); if(d.bg && d.bg.nw && (d.bld.sit === "ask" || (!d.bld.sit && (Number(d.bld.i) || 0) !== 0))) P.push(d); }); return {F, W, D, P, n:W.length + D.length}; }
@@ -309,7 +309,7 @@ window.dwFlSeen = async function(k, quiet){ const E = _dwE; if(!E || !E.d.bld ||
 // in the list of floors
 function dwFlBanner(id){
   const X = dwFlWaiting(id), a = jsArg(id), L = []; if(X.W.length) L.push(`${escapeHtml(_dwFlNames(X.W))} ${X.W.length === 1 ? "waits" : "wait"} for ${X.W.length === 1 ? "its" : "their"} walls, stairs and lifts`); if(X.D.length) L.push(`${escapeHtml(_dwFlNames(X.D))} ${X.D.length === 1 ? "waits" : "wait"} for ${X.D.length === 1 ? "its" : "their"} cameras and access devices`);
-  const q = _dwFlStepNext(id); return (X.n ? `<div class="dw-warn" data-wait="1"><b>Not taken from the AutoCAD file yet</b><br>${L.join("<br>")}<div class="dwx-btns"><button type="button" class="btn btn-primary btn-sm" onclick="dwFlNext(${a})">${q ? `Go on: ${q.k} of ${escapeHtml(dwBldLb(q.d))}` : "Go on"}</button></div></div>` : "")
+  const q = _dwFlStepNext(id); return (X.n ? `<div class="dw-warn" data-wait="1"><b>Not taken from the ${q && q.d.bg && q.d.bg.pdf ? "PDF" : "AutoCAD file"} yet</b><br>${L.join("<br>")}<div class="dwx-btns"><button type="button" class="btn btn-primary btn-sm" onclick="dwFlNext(${a})">${q ? `Go on: ${q.k} of ${escapeHtml(dwBldLb(q.d))}` : "Go on"}</button></div></div>` : "")
     + (X.P.length ? `<div class="dw-warn" data-wait="1">${escapeHtml(_dwFlNames(X.P))}: check that ${X.P.length === 1 ? "it stands" : "they stand"} over the floor below.<div class="dwx-btns"><button type="button" class="btn btn-secondary btn-sm" onclick="dwFlPlace(${a})">Check their places</button></div></div>` : "");
 }
 // before 3D and before a print: said once for each state of the building
@@ -319,7 +319,7 @@ function dwFlAskDue(id){ if(!dwCanEdit()) return false; const X = dwFlWaiting(id
 async function dwFlAskFirst(id, what){
   if(!dwCanEdit()) return true; const X = dwFlWaiting(id); if(!X.n) return true; const key = _dwFlKey(X); if(_dwFlAsked.get(id) === key) return true; _dwFlAsked.set(id, key); const q = _dwFlStepNext(id), L = [];
   if(X.W.length) L.push(`${_dwFlNames(X.W)}: walls, stairs and lifts`); if(X.D.length) L.push(`${_dwFlNames(X.D)}: cameras and access devices`);
-  const v = await uiChoose(`Some of the AutoCAD file has not been taken over yet, so ${what} will not show it:\n\n${L.join("\n")}`, [{v:"go", label:`Go on: ${q.k} of ${dwBldLb(q.d)}`, primary:true}, {v:"as", label:`${what[0].toUpperCase() + what.slice(1)} as it is`}], {title:"Not everything is in yet"});
+  const v = await uiChoose(`Some of the ${q && q.d.bg && q.d.bg.pdf ? "PDF" : "AutoCAD file"} has not been taken over yet, so ${what} will not show it:\n\n${L.join("\n")}`, [{v:"go", label:`Go on: ${q.k} of ${dwBldLb(q.d)}`, primary:true}, {v:"as", label:`${what[0].toUpperCase() + what.slice(1)} as it is`}], {title:"Not everything is in yet"});
   if(v === "go"){ dwFlGo(q.d.id, q.k); return false; } return v === "as";
 }
 Object.assign(window, {_dwBgGeo, _dwVtRead, dwVtOf, dwFlWait, dwFlWaiting, dwFlNextBtn, dwFlBanner, dwRfWalls, dwFlAskDue, dwFlAskFirst, dwFlPanel});

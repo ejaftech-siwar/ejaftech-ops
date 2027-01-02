@@ -4175,3 +4175,18 @@ button,.btn,.tab,.app-header,.sec-hdr,label,summary,select,.dw-hd .dw-ht,.dw-sh,
 .sx-sh label,.sx-ln>label{display:flex;align-items:center;gap:8px;min-height:34px;font-size:12.5px;cursor:pointer}
 .sx-sh input,.sx-ln input{width:20px;height:20px;flex:0 0 auto}
 .sx-ln{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px 12px}
+
+/* v385: a PDF that becomes a plan (164): what the page is, and how it comes in */
+.pd-top{display:flex;gap:10px;align-items:flex-start;margin:10px 0 4px}
+.pd-pic{flex:0 0 132px;width:132px;max-height:132px;object-fit:contain;background:#FFFFFF;border:1px solid var(--line);border-radius:8px}
+.pd-kind{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.45;color:var(--muted)}
+.pd-kind b{font-size:13.5px;color:var(--ok-ink)}
+.pd-kind.ask b{color:var(--warn-ink)}
+.pd-dot{flex:0 0 18px;width:18px;height:18px;margin-top:1px;border:2px solid var(--muted);border-radius:50%;box-sizing:border-box}
+.sh-pick.on .pd-dot{border:6px solid var(--ink-brand)}
+.sh-fl > .sh-pick:last-child{border-bottom:0}
+.sh-m > em.pd-s{color:var(--muted);line-height:1.4}
+.pd-keep{padding:8px 10px;margin:10px 0 0;border-radius:9px;background:var(--surface-2);color:var(--text)}
+.pd-pgs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pd-pgs label{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;cursor:pointer}
+.pd-pgs input{width:18px;height:18px}

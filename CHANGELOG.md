@@ -19,6 +19,58 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v385 — 2027-01-02
+Built on v384. No new rule, no new APK. Three new files: `162-dwg-pdflines.js`, `163-dwg-scanlines.js`, `164-dwg-pdfplan.js`.
+
+### Why
+The question was whether a plan that comes as a PDF can become a plan in the app: its walls and contents changed, other systems added, rooms and racks put on it. Until v384 a PDF came in as a picture of itself, and one drew over it.
+
+### 1. A PDF with real lines (162, 164; 27, 78, 80)
+- **What comes in.** Lines, arcs, circles, filled shapes, texts and layers are read from the page and become the same objects as those of a DWG. Each can be picked, moved, copied, changed and erased with the CAD tools; layers can be hidden. Where the PDF has no layers, the lines are sorted by colour and width ("PDF black 0.50 mm").
+- **Walls, doors, windows and columns** are then offered like those of a DWG: one looks them over on the plan, keeps them, and they are Girêk's own, in 2D and 3D. Rooms, racks, cameras, cables and everything else go on such a plan as on any other drawing.
+- **What a plotter takes apart is put together again**: dashes of a line cut into pieces, a wall line drawn twice, door swings drawn as many short lines, bold lines drawn as thin fills, letters written one by one, and the letters that AutoCAD plots as strokes (SHX fonts), which come back as text from the comments AutoCAD puts beside them. Arabic and Kurdish letters are put back in the order they are read.
+- **The scale** is worked out from the dimensions on the page, also where they stand in a chain on one line; then from what the title block says; then, as a guess that is called one, from the width of the doors. The window says what it rests on. Where title and dimensions disagree (a sheet printed at half its size), it says so and takes the dimensions. Any scale can be chosen, or measured on the plan afterwards.
+- **Several pages** can come in at once as the floors of a building, through the window that puts floors over each other (80). Each page keeps its own scale.
+
+### 2. A scanned PDF (163, 164, 78)
+- **The app says which kind a file is**, in the first line of the window: "Real lines" or "A scan: only a picture", with what follows from it.
+- A scan stays a picture under the drawing. It is straightened when it was scanned askew. Walls, columns, doors and windows are looked for in the picture and shown over it, and one corrects them before they are kept. Drawings that are photos or JPG scans can be read the same way.
+- Texts, furniture and symbols of a scan stay part of the picture. "Rough lines traced from the picture" makes lines of it that can be moved and erased, without texts.
+
+### 3. What is drawn stays (164, 27, 28)
+- A PDF or a picture that is added to a drawing with walls, devices or cables, or that replaces the plan under it, comes in at the units and the scale of the drawing, and nothing that is drawn moves. The same page again, or its next revision of the same size, goes exactly where the old one lay. What a person added to the old plan with the CAD tools goes over to the new one.
+- **⋯, "Move the plan into its place under the drawing"**: tap a corner of the plan, then the place where it belongs. A second pair of corners also turns it and, after a question, changes its size. Undo takes it back.
+- Until v384 a picture put under a drawing in metres lay at its points, a few thousand metres wide, and had to be calibrated, which changed the drawing. Drawings saved before are not changed: a picture that was calibrated lies where it lay.
+
+### 4. Found on the way
+- Walls of a plan drawn as closed pieces that are turned were read a little too short (78).
+- In a drawing that was not open, a new plan left the changes of the old plan in memory until the next start (27).
+- Buttons and notes called every plan an "AutoCAD plan"; they now say PDF plan, scanned plan or picture.
+
+### What was tried
+On this machine, with files made for it and with files that are public; no plan of a real site was used:
+- plans of an invented floor as AutoCAD writes them (with layers, without, with SHX letters, in colour on A4), as ezdxf writes them, as Revit writes them (also with black walls, turned by 17°, at 1:50): all walls, all 9 doors and all 10 windows were right, and so was the scale of all but one, for which only the doors gave a guess, and the right one;
+- three drawings in the test files of pypdf and PyMuPDF that AutoCAD itself had written: lines and texts right;
+- files of several pages, with an empty page and a scan between them, turned pages, Arabic texts, a page of 60,000 lines (5 to 6 s), and a PDF exported by this app;
+- scans of the invented floor at 150, 200 and 300 dots per inch, grey and black and white, up to 1° askew: walls and columns right, 9 of 9 doors, 9 of 10 windows. With black walls, grain and a shadow: 8 of 9 doors, 9 windows and 3 small false ones. Turned by 17°: 9 doors, 6 of 10 windows and 1 false one, 5 of 6 columns.
+
+**Where this comes from**
+- pdf.js 3.11.174 (Mozilla, Apache License 2.0), which the app has used since before to show PDFs, reads the file. No new library.
+- Autodesk, AutoCAD help, "About Importing PDF Files": text in SHX fonts comes as separate lines, dimensions, hatches and tables come apart, a PDF keeps fewer digits than a DWG, and raster pictures stay pictures. "PDFSHX (System Variable)": AutoCAD puts the text of SHX fonts into the PDF as comments when it is 1, which is how it is set from the start.
+- A scale that is given for a sheet ("1:100 @ A1") is worked out with the sheet sizes of ISO 216.
+
+### Checks
+- `tests/checks-v385.cjs`, 28 checks, with an invented floor as operators of a PDF and as a scan with grain and shade (`tests/tools/plan-pdf.cjs`).
+- `tests/browser-test.mjs`: real PDF files of that floor through the real reader: the window, the walls kept, a rack on the plan, 3D, the same page again, the plan moved, two pages as floors, a scan.
+- `tests/tools/tap-through.js` and `pictures.js`: the window for lines, scan and several pages, and the move of a plan.
+
+### Known limits
+- Not tried on a real phone yet, and not with a PDF of a real site.
+- A scan is never as good as lines: every wall, door and window of it has to be checked. Thin partitions in black at a low resolution are read as one line, a photo taken at an angle is not straightened, and the scan should have 150 dots per inch or more.
+- A PDF knows no blocks: a camera symbol comes in as its lines and does not become a device by itself, and dimensions are lines and a text, not one object.
+- Not taken over, and said in the window: areas filled with a pattern or a gradient, pictures inside a page of lines, letters of fonts that do not say which letter they are.
+- A PDF with a password has to be saved without it first.
+
 ## v384 — 2027-01-01
 Built on v383. No new rule, no new APK, no new file of the app.
 

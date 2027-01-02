@@ -433,7 +433,7 @@ function _dwWlRead(In, o){
       var x0 = S[4 * i], y0 = S[4 * i + 1], x1 = S[4 * i + 2], y1 = S[4 * i + 3], a = x0 * C.ux + y0 * C.uy, b = x1 * C.ux + y1 * C.uy, c = -x0 * C.uy + y0 * C.ux, d = -x1 * C.uy + y1 * C.ux;
       if(Math.min(c, d) < v.c0 - 0.03 || Math.max(c, d) > v.c1 + 0.03 || Math.max(a, b) < s0 - 0.06 || Math.min(a, b) > s1 + 0.06) return;
       if(Math.abs(c - d) < 0.006){ var m = (c + d) / 2; if((F[i] & 1) && W.some(function(w){ return w !== v && w.C === C && !w.off && (Math.abs(w.c0 - m) < 0.004 || Math.abs(w.c1 - m) < 0.004) && Math.min(w.b, Math.max(a, b)) - Math.max(w.a, Math.min(a, b)) > 0.5 * Math.abs(a - b); })) return; o2.along.push({a:Math.min(a, b), b:Math.max(a, b), c:m, in:m > v.c0 + 0.015 && m < v.c1 - 0.015, f:F[i]}); }
-      else if(Math.abs(a - b) < 0.01 && Math.abs(c - d) > 0.6 * (v.c1 - v.c0)) o2.over.push({s:(a + b) / 2, w:F[i] & 1});
+      else if(Math.abs(a - b) < (In.scan ? 0.03 : 0.01) && Math.abs(c - d) > 0.6 * (v.c1 - v.c0)) o2.over.push({s:(a + b) / 2, w:F[i] & 1});
     });
     return o2;
   }
@@ -492,6 +492,15 @@ function _dwWlRead(In, o){
     var mate = null; arcs.forEach(function(b){ if(b === a || usedArc.has(b.z) || Math.abs(b.r - a.r) > 0.05 || Math.hypot(b.x - a.x, b.y - a.y) > 2.2 * a.r + 0.1) return; var q = swing(b, best.v); if(q && q.dir === -best.q.dir && q.sw === best.q.sw && Math.abs(Math.abs(q.s - best.q.s) - a.r - b.r) < 0.12) mate = q; });
     if(mate){ var x0 = Math.min(mate.s, best.q.s), x1 = Math.max(mate.s, best.q.s); if(x0 >= best.v.a - 0.02 && x1 <= best.v.b + 0.02){ add(best.v, x0, x1, {st:"double", sw:best.q.sw, u:[a.z, mate.a.z]}); return; } }
     add(best.v, best.s0, best.s1, {st:"single", hg:best.q.dir > 0 ? "a" : "b", sw:best.q.sw, u:[a.z]});
+  });
+  // v385: in a scan the faces run on past a window, and its glass line and an axis are one stroke. Two strokes across the
+  // wall with a full line between them, which stops there or goes on in dashes, are a window.
+  if(In.scan) W.forEach(function(v){
+    if(v.sg || v.b - v.a < 0.8) return; var I = inside(v, v.a, v.b), M = I.along.filter(function(q){ return q.in; }), X = []; if(!M.length) return;
+    I.over.map(function(x){ return x.s; }).concat(v.ea ? [] : [v.a], v.eb ? [] : [v.b]).sort(function(p, q){ return p - q; }).forEach(function(s){ var l = X[X.length - 1]; if(l && s - l[1] < 0.07) l[1] = s; else X.push([s, s]); });
+    for(var i = 0; i < X.length; i++) for(var j = i + 1; j < X.length; j++){ var s0 = X[i][1], s1 = X[j][0], g = s1 - s0; if(g < 0.4) continue; if(g > 5) break; if(fills(M, s0 + 0.03, s1 - 0.03) < 0.93) break;
+      var A0 = X[i][0] - 0.02, B0 = X[j][1] + 0.02; if((fills(M, A0 - 1, A0) > 0.9 && fills(M, B0, B0 + 1) > 0.9) || fills(M, A0 - 1.7, A0) > 0.95 || fills(M, B0, B0 + 1.7) > 0.95) continue; if(opens.some(function(x){ return x.v === v && s1 > x.s0 + 0.02 && s0 < x.s1 - 0.02; })) break;
+      add(v, X[i][0], X[j][1], {k:"win"}); i = j - 1; break; }
   });
   W.forEach(function(v){
     if(v.sg || v.b - v.a < 0.5) return;
@@ -685,18 +694,18 @@ function _dwWlFeed(bg, u, opt){
       }
       if(w && t === "P" && ent.w > 0 && ent.w / u >= 0.05){ for(let i = 0; i + 1 < n + (g.z ? 1 : 0); i++){ const j = (i + 1) % n; if(A && far(p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1])) continue; wide.push([p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1], ent.w / u]); } return; }
       if(k || w){ // a closed square, rectangle or circle of a column's size
-        const B = x1 - x0, H = y1 - y0;
-        if(Math.max(B, H) <= 2.2 && Math.min(B, H) >= 0.12){ const kk = k || FK.has(g), c = _dwWlCol(p, n, g.z || (n > 3 && Math.hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.002), kk); if(c){ c.own = kk ? 1 : 0; cols.push(c); return; } }
+        const B = x1 - x0, H = y1 - y0;      // v385: in a scan a black block that stands alone is a column too
+        if(Math.max(B, H) <= 2.2 && Math.min(B, H) >= (bg.scan ? 0.18 : 0.12)){ const kk = k || FK.has(g), c = _dwWlCol(p, n, g.z || (n > 3 && Math.hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.002), kk); if(c){ c.own = kk || (bg.scan && g.f && Math.max(c.w, c.dp) <= 1.1 && Math.max(c.w, c.dp) <= 2.2 * Math.min(c.w, c.dp)) ? 1 : 0; cols.push(c); return; } }
       }
       if(n === 2){ put(p[0], p[1], p[2], p[3], (w ? 1 : 0) | base); return; }
       const z = !!g.z, R = _dwWlBends(p, n, z, tol), m = z ? n : n - 1;
       R.arcs.forEach(q => { const sw = Math.abs(q.sw) * 180 / Math.PI; if(q.r >= 0.35 && q.r <= 1.8 && sw >= 35 && sw <= 135){ arcs.push([q.x, q.y, q.r, q.a0, q.sw]); for(let i = q.a; i <= q.b; i++) R.cv[i] = 2; } else if(q.r < 0.9 && sw > 200) for(let i = q.a; i <= q.b; i++) R.cv[i] = 2; });
       if(!w && Math.max(x1 - x0, y1 - y0) < 0.25) return;
-      if(w && n === 4 && z && Math.min(x1 - x0, y1 - y0) >= 0.4 && Math.max(x1 - x0, y1 - y0) <= 4) small.push([F.length, F.length + 1, F.length + 2, F.length + 3]);
+      if(w && n === 4 && z && (e => Math.min(e[0], e[1]) >= 0.4 && Math.max(e[0], e[1]) <= 4)([Math.hypot(p[2] - p[0], p[3] - p[1]), Math.hypot(p[4] - p[2], p[5] - p[3])])) small.push([F.length, F.length + 1, F.length + 2, F.length + 3]);
       for(let i = 0; i < m; i++){ if(R.cv[i] === 2) continue; const j = (i + 1) % n; put(p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1], (w ? 1 : 0) | (R.cv[i] ? 2 : 0) | base); }
     });
   });
-  return {S:Float64Array.from(S), F:Uint8Array.from(F), arcs, cols, wide, small, leaf:_dwWlTreads(leaf), cx, cy};
+  return {S:Float64Array.from(S), F:Uint8Array.from(F), arcs, cols, wide, small, leaf:_dwWlTreads(leaf), cx, cy, scan:bg.scan ? 1 : 0};
 }
 // The treads of a stair are as long as a door is wide: lines of one length, each a step from the next, are no leaves.
 function _dwWlTreads(L){
@@ -734,7 +743,9 @@ function _dwWlCol(p, n, z, own){
 //         In, R:what was read, M:the walls, doors and columns as they would be kept, ck:the place looked at}
 const DW_WL_C = {o:"#1565C0", i:"#00897B", q:"#EF6C00", x:"#8D99A6", l:"#F57C00"};
 let _dwWlMem = null;                                                  // a review that was put away goes on where it was
-function dwWlCan(E){ return !!(E && E.canEdit && E.bg && E.bg.kind === "dxf"); }
+function dwWlCan(E){ return !!(E && E.canEdit && E.bg && (E.bg.kind === "dxf" || (E.bg.kind === "img" && typeof dwPdTraced === "function"))); }
+// v385: what the walls are read from: the lines of the plan, or those that were followed in a picture (163, 164)
+function _dwWlBg(E){ const b = E.bg, r = E.d.bg; if(!b) return null; if(b.kind !== "dxf") return typeof dwPdTrBg === "function" ? dwPdTrBg(E) : null; if(r && r.scan) b.scan = 1; return b; }
 // v351: how much what was read looks like the walls of a building: joined, of a wall's thickness, and broken by doors.
 // Rows of cabinets, cable trays and furniture run in pairs too, but nobody walks through them.
 function _dwWlLike(R){
@@ -761,13 +772,16 @@ function dwWlGuess(bg, u, quick, area){
   const mk = (n, c, ps) => { let len = 0, k = 0, long = 0; ps.forEach(g => { if(g.f === 2) return; k++; const p = g.p; for(let i = 2; i < p.length; i += 2){ const l = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]) / u; len += l; if(l > 1.5) long += l; } }); return {n, c, len, long, cnt:k, nm:0, sc:0}; };
   const inA = !area ? null : (() => { const o = bg.o || [0, 0]; return g => { const p = g.p; for(let i = 0; i < p.length; i += 2){ const x = p[i] + o[0], y = p[i + 1] + o[1]; if(x >= area[0] && x <= area[2] && y >= area[1] && y <= area[3]) return true; } return false; }; })();
   const P = new Map(bg.layers.map(L => [L.n, inA ? L.polys.filter(inA) : L.polys])), rows = bg.layers.map(L => mk(L.n, L.c, P.get(L.n))).filter(r => r.cnt);
+  if(bg.scan) return {rows, walls:new Set(rows.filter(r => r.n !== "Scan columns").map(r => r.n)), cols:new Set(bg.layers.some(L => L.n === "Scan columns") ? ["Scan columns"] : []), by:"scan"};      // v385: the lines of a scanned plan: thin ones and black walls together
   const W = new Set(), K = new Set(), rd = (S, w) => { try{ return _dwWlRead(_dwWlFeed(bg, u, {walls:S, cols:null, area:area || null}), {work:w || 6e7}); }catch(e){ return null; } }, read = S => { const R = rd(S); let L = 0, n = 0; if(R) R.walls.forEach(w => { if(w.off || w.t < 0.06) return; if(w.ea || w.eb){ L += w.L; n++; } }); return {L, n}; };
   rows.forEach(r => { r.nm = DW_WL_RE.wall.test(r.n) && !DW_WL_RE.notwall.test(r.n) ? 1 : 0; r.col = DW_WL_RE.col.test(r.n) && !DW_WL_RE.notwall.test(r.n) ? 1 : 0; if(r.nm) W.add(r.n); else if(r.col) K.add(r.n); });
   if(quick) return {rows, walls:W, cols:K, by:"name"};
   // v351: a layer that holds little but rectangles of one size, far from each other and on common lines, is the columns'
   const colLike = r => {
-    if(r.n.includes(DW_WL_SEP) || r.cnt < 6 || r.cnt > 3000 || DW_WL_RE.never.test(r.n)) return 0; if(r.ck != null) return r.ck; const L = [];
-    (P.get(r.n) || []).forEach(g => { if(g.f || g.w || !(g.p.length === 8 && g.z || g.p.length === 10)) return; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const p = g.p; for(let i = 0; i < p.length; i += 2){ x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } for(let i = 0; i < 8; i += 2) if(Math.min(p[i] - x0, x1 - p[i]) > 0.004 * u || Math.min(p[i + 1] - y0, y1 - p[i + 1]) > 0.004 * u) return; L.push([x0 / u, y0 / u, x1 / u, y1 / u, L.length]); });
+    const solid = /^PDF solid /.test(r.n); if(r.n.includes(DW_WL_SEP) || r.cnt < (solid ? 2 : 6) || r.cnt > 3000 || DW_WL_RE.never.test(r.n)) return 0; if(r.ck != null) return r.ck; const L = [];
+    (P.get(r.n) || []).forEach(g => { if((g.f && !solid) || g.w || !(g.p.length === 8 && g.z || g.p.length === 10)) return; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const p = g.p; for(let i = 0; i < p.length; i += 2){ x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } for(let i = 0; i < 8; i += 2) if(Math.min(p[i] - x0, x1 - p[i]) > 0.004 * u || Math.min(p[i + 1] - y0, y1 - p[i + 1]) > 0.004 * u) return; L.push([x0 / u, y0 / u, x1 / u, y1 / u, L.length]); });
+    // v385: in a PDF without layers what is filled black, square and of a column's size is a column, two of them are enough
+    if(solid){ const q = L.filter(b => { const w = b[2] - b[0], h = b[3] - b[1]; return Math.min(w, h) >= 0.18 && Math.max(w, h) <= 1.21 && Math.max(w, h) <= 1.7 * Math.min(w, h); }).length; if(q >= 2 && q >= 0.45 * r.cnt) return r.ck = q; }
     if(L.length < 6 || L.length < 0.45 * r.cnt) return r.ck = 0; const k = _dwWlFurn(L).col.size; return r.ck = k >= 6 && k > 0.6 * L.length ? k : 0;
   };
   let by = "name";
@@ -818,11 +832,15 @@ function _dwWlOut(W, gaps){
   return out;
 }
 function dwWlOpen(){
-  const E = _dwE; if(!dwWlCan(E)) return toast(E && E.bgErr ? "The plan is not loaded" : "This needs a DWG or DXF plan under the drawing");
+  const E = _dwE; if(!dwWlCan(E)) return toast(E && E.bgErr ? "The plan is not loaded" : "This needs a plan under the drawing: a DWG, a DXF, a PDF or a picture");
   const u = dwUpm(E.d); if(!(u > 0)){ dwEdHint(`<span>The walls need the plan's scale first: tap two points a known distance apart.</span><button type="button" onclick="dwSetMode('cal')">Calibrate</button>`, 7000); return; }
   if(E.tb === "cad") dwCadSwitch();
   if(E.wl) dwWlAway();      // v370: chosen again from the menu in the middle of a review: it goes on, with its answers
   dwSheetClose();
+  if(!_dwWlBg(E)){ // v385: a picture: its lines are followed first
+    if(E.trOn) return; E.trOn = true; dwEdHint("Looking for the walls in the picture… this can take a little while");
+    return dwPdTraced(E).then(b => { E.trOn = false; if(_dwE === E && b && dwWlCan(E) && dwUpm(E.d) === u) _dwGuard(() => _dwWlStart(E, u), "wlrev"); }, e => { E.trOn = false; if(_dwE === E) dwEdHint(`⚠ The picture could not be read: ${_dwEsc((e && e.message) || e)}`, 7000); });
+  }
   dwEdHint("Reading the walls of the plan…");
   setTimeout(() => { if(_dwE !== E || !dwWlCan(E)) return; _dwGuard(() => _dwWlStart(E, u), "wlrev"); }, 40);
 }
@@ -841,7 +859,7 @@ function _dwWlStart(E, u, area){
   if(!old && area === undefined && typeof dwShOfBg === "function"){ const L = dwShOfBg(E.bg, E.d); if(L.length > 1){ dwEdHint(""); return _dwWlWhich(E, L, u); } }
   if(old && area === undefined) E.wl = Object.assign({}, old, {bg:null, In:null, ck:null});
   else {
-    const g = dwWlGuess(E.bg, u, false, area), H = {}; (E.d.walls || []).forEach(w => { if(w.ty !== "sep" && w.h > 0) H[w.h] = (H[w.h] || 0) + 1; });
+    const g = dwWlGuess(_dwWlBg(E), u, false, area), H = {}; (E.d.walls || []).forEach(w => { if(w.ty !== "sep" && w.h > 0) H[w.h] = (H[w.h] || 0) + 1; });
     const top = Object.keys(H).sort((a, b) => H[b] - H[a])[0], h = E.d.bld && typeof dwBldHt === "function" ? dwRound(dwBldHt(E.d) - dwBldSlab(E.d), 2) : top ? Number(top) : 3;
     E.wl = {key, fid, u, L:g.rows.sort((a, b) => (g.walls.has(b.n) - g.walls.has(a.n)) || (b.col - a.col) || b.sc - a.sc || b.len - a.len), by:g.by,
       o:{walls:g.walls, cols:g.cols, area:area || null, noT:[], single:0, gap:"leave", h, tyO:"ext", tyI:"int", col:!(E.d.bld && E.d.bld.rf), rp:E.d.bld && E.d.bld.rf && h > 1.4 ? 1.1 : 0}, sk:[], ga:[], hist:[]};
@@ -861,7 +879,7 @@ function _dwWlTo(x, y, w, h){
 // The walls are read again whenever a choice changes.
 function _dwWlRead1(E){
   const X = E.wl, u = X.u, o = X.o; X.svg = "";
-  if(!X.In || X.bg !== E.bg){ X.bg = E.bg; X.In = _dwWlFeed(E.bg, u, {walls:o.walls, cols:o.cols, area:o.area}); }
+  const src = _dwWlBg(E); if(!X.In || X.bg !== src){ X.bg = src; X.In = _dwWlFeed(src, u, {walls:o.walls, cols:o.cols, area:o.area}); }
   const I = X.In, m = (x, y) => [(x - I.cx) / u, (y - I.cy) / u];
   const P = {single:o.single, gap:o.gap, noT:o.noT, skip:X.sk.map(q => [...m(q[0], q[1]), ...m(q[2], q[3]), q[4]]), gapAt:X.ga.map(q => [...m(q[0], q[1]), q[2]])};
   try{

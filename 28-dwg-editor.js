@@ -139,6 +139,7 @@ async function dwEdLoadBg(){
     dwEdRenderBg();
     dwEdHint("");
     if(E.tb === "cad"){ if(bg && bg.cad) dwEdModeHint(); else _dwEdLeaveCad(); }   // v299
+    if(typeof dwPdNext === "function" && dwPdNext(E)) return;      // v385: a PDF: its place and its scale come first
     if(typeof dwWlLoaded === "function") dwWlLoaded();      // v349: the walls of a plan just imported are offered
   }catch(e){
     if(_dwE !== E) return;
@@ -376,7 +377,8 @@ function dwEdRenderBg(){
   }
   if(bg.kind === "img"){
     // pixels: x right, y down from 0 → world y = −row
-    g.innerHTML = `<image href="${bg.url}" x="0" y="0" width="${bg.w}" height="${bg.h}" transform="scale(1 -1)" preserveAspectRatio="none"${d.bgMode === "gray" ? ` class="dw-bgimg"` : ""}/>`;
+    const q = bg.px;      // v385: laid under what was drawn, at the scale of the drawing
+    g.innerHTML = `<image href="${bg.url}" x="${q ? _dwN(q.x - o[0]) : 0}" y="${q ? _dwN(o[1] - q.y) : 0}" width="${q ? _dwN(bg.w * q.k) : bg.w}" height="${q ? _dwN(bg.h * q.k) : bg.h}" transform="scale(1 -1)" preserveAspectRatio="none"${d.bgMode === "gray" ? ` class="dw-bgimg"` : ""}/>`;
     return;
   }
   if(bg.cad && typeof dwCadRenderBg === "function") return dwCadRenderBg(g, bg, d, o);   // v299: editable AutoCAD objects
@@ -625,6 +627,7 @@ function _dwEdRenderTmpRun(){
   if(E.mode === "wlrev" && typeof dwWlPaint === "function"){ dwWlPaint(g); return; }      // v349
   if(E.mode === "dvrev" && typeof dwDvPaint === "function"){ dwDvPaint(g); return; }      // v350
   g._wl = null;
+  if(E.mode === "pdfit" && typeof dwPdTmpSVG === "function"){ g.innerHTML = T && T.kind === "pdfit" ? dwPdTmpSVG(T, o, px) : ""; return; }      // v385
   if(typeof dwArchOwnsTmp === "function" && dwArchOwnsTmp()){ g.innerHTML = dwArchTmpSVG(); return; }
   if(E.tb === "cad" && typeof dwCadTmpSVG === "function"){ g.innerHTML = dwCadTmpSVG(); return; }
   if(!T || !T.pts.length){ g.innerHTML = ""; return; }
@@ -713,6 +716,7 @@ window.dwUndo = function(){
 // after Undo, Redo or somebody else's save they still showed the settings that had just gone.
 function _dwLookSync(d0){
   const E = _dwE, d = E && E.d; if(!d || !E.els) return;
+  if(JSON.stringify((d0.bg || {}).px || null) !== JSON.stringify((d.bg || {}).px || null)) dwEdLoadBg();      // v385: a picture that was moved
   if((d0.bgMode || "gray") !== (d.bgMode || "gray") || (!_dwBgFid(E) && JSON.stringify(dwRefExt(d0)) !== JSON.stringify(dwRefExt(d)))) dwEdRenderBg();
   if(["paper", "scale", "sym", "txt", "upm"].some(k => d0[k] !== d[k])) dwEdApplyView();
 }
@@ -885,6 +889,8 @@ function dwOnData(col){
 }
 // A new background arrives while the drawing is open: it joins the working
 // copy and is saved with it.
+// v385: what the plan under a drawing is called where its walls and devices are read
+function dwPlanNm(d){ const b = d && d.bg; return !b ? "plan" : b.kind === "img" ? "picture" : b.scan ? "scanned plan" : b.pdf || b.kind === "pdf" ? "PDF plan" : "AutoCAD plan"; }
 function dwEdApplyBg(did, bg, x){
   const E = _dwE;
   if(!E || E.id !== did) return false;
@@ -892,7 +898,7 @@ function dwEdApplyBg(did, bg, x){
   dwEdBegin();
   E.d.bg = bg; E.d.org = x.org || [0, 0]; E.d.units = x.units || "";
   if(x.bgMode === "color" || x.bgMode === "gray") E.d.bgMode = x.bgMode;   // v306
-  delete E.d.cad;                                     // v299: edits belonged to the old background
+  delete E.d.cad; if(x.cad) E.d.cad = x.cad;          // v299: edits belonged to the old background; v385: the same plan, moved
   dwSymBack(E.d); if(x.many) dwSymFor(E.d, x.many);   // v350
   if(E.tb === "cad"){ E.cs = []; E.ct = null; }
   if(x.upm > 0 || !E.d.cal) E.d.upm = x.upm || 0;
@@ -1394,6 +1400,7 @@ function _dwTapRun(g){
       if(E.tmp && E.tmp.pts.length >= 4) dwCalibrateAsk();
       break;
     case "text": dwAddNote(w); break;
+    case "pdfit": if(typeof dwPdTap === "function") dwPdTap(w); break;      // v385
     default: if(typeof dwArchTap === "function" && DW_AMODES.has(E.mode)) dwArchTap(g, dbl);
   }
 }
@@ -1572,6 +1579,7 @@ async function dwCalibrateAsk(){
   dwSetMode("select");
   dwEdRenderAll();
   saveToast(`Scale set — 1 m = ${dwRound(L / m, 3)} drawing units`);
+  if(E.d.bg && (E.d.bg.pdf || E.d.bg.scan) && typeof dwPdOfferW === "function") dwPdOfferW();      // v385: now its walls can be read
 }
 
 // ── Modes and the tool bar ──
@@ -1651,7 +1659,7 @@ function _dwSetModeRun(m){
 // screen never stays half-changed.
 let _dwErrAt = 0;
 const _DW_TOOL_LB = {cselect:"Select", cline:"Line", cmove:"Move", ccopy:"Copy", ctrim:"Trim", coff:"Offset", crot:"Rotate", cscale:"Scale",
-  cmir:"Mirror", carr:"Array", cext:"Extend", cfil:"Fillet", ccha:"Chamfer", ccirc:"Circle", win:"Window", obj:"Object", dim:"Dims", cal:"Calibrate", wrect:"Wall"};
+  cmir:"Mirror", carr:"Array", cext:"Extend", cfil:"Fillet", ccha:"Chamfer", ccirc:"Circle", win:"Window", obj:"Object", dim:"Dims", cal:"Calibrate", wrect:"Wall", pdfit:"Move the plan"};
 function _dwToolName(m){
   const E = _dwE; m = m || (E && E.mode) || "";
   const t = DW_TOOLS.find(x => x.m === m);
@@ -1716,6 +1724,7 @@ function dwEdModeHint(){
       dwEdHint(`<span><b>Calibrate:</b> tap two points a known distance apart (a wall, a door, a grid line)</span>${btn("Cancel", "dwSetMode('select')")}`);
       break;
     case "dvrev": if(typeof dwDvHint === "function") dwDvHint(); break;      // v350
+    case "pdfit": if(typeof dwPdHint === "function") dwPdHint(); break;      // v385
     case "text": dwEdHint(`<span>Tap where the text goes</span>${btn("Done", "dwSetMode('select')")}`); break;
     default: dwEdHint(E.canEdit ? "" : (E.d.items.length ? "Tap a device to see it and mark its progress" : ""));
   }
@@ -2224,10 +2233,11 @@ window.dwMenu = async function(){
     bld ? {v:"asched", label:"☰ Rooms, doors and windows"} : null,
     ed && cams && typeof dwCamHOpen === "function" ? {v:"camh", label:`\u2195 Height of all cameras (${cams})`} : null,
     ed ? {v:"build", label:E.tb === "arch" ? "⚡ Back to the ELV design" : "🏗 Draw the building — walls, doors, rooms"} : null,
-    ed && d.bg && d.bg.kind === "dxf" && typeof dwCadSwitch === "function" ? {v:"cad", label:E.tb === "cad" ? "⚡ Back to the ELV design" : "✎ Edit the AutoCAD background — move, copy, layers"} : null,
-    ed && typeof dwWlCan === "function" && dwWlCan(E) ? {v:"wl", label:"🧱 Walls from the AutoCAD plan — turn them into 3D walls"} : null,
-    ed && typeof dwDvCan === "function" && dwDvCan(E) ? {v:"dv", label:"📷 Devices from the AutoCAD plan — its cameras, readers and more become Girêk's"} : null,      // v350
+    ed && d.bg && d.bg.kind === "dxf" && typeof dwCadSwitch === "function" ? {v:"cad", label:E.tb === "cad" ? "⚡ Back to the ELV design" : `✎ Edit the ${d.bg.pdf ? "lines of the plan" : "AutoCAD background"} — move, copy, layers`} : null,
+    ed && typeof dwWlCan === "function" && dwWlCan(E) ? {v:"wl", label:`🧱 Walls from the ${dwPlanNm(d)} — turn them into 3D walls`} : null,
+    ed && typeof dwDvCan === "function" && dwDvCan(E) ? {v:"dv", label:`📷 Devices from the ${dwPlanNm(d)} — its cameras, readers and more become Girêk's`} : null,      // v350
     ed ? {v:"plan", label:d.bg && d.bg.fid ? "📐 Replace the plan — DWG, DXF, ZIP, PDF or picture" : "📐 Add a plan — DWG, DXF, ZIP, PDF or picture"} : null,
+    ed && d.bg && d.bg.fid && typeof dwPdFit === "function" ? {v:"pdfit", label:"⇲ Move the plan into its place under the drawing"} : null,      // v385
     ed ? {v:"set", label:"⚙ Drawing settings"} : null,
     d.items.length && typeof dwSzOpen === "function" ? {v:"sizes", label:"⤢ Symbol sizes"} : null,      // v353
     {v:"layers", label:"▤ Layers & view"},
@@ -2255,6 +2265,7 @@ window.dwMenu = async function(){
   else if(v === "build") dwTbSwitch();
   else if(v === "cad") dwCadSwitch();
   else if(v === "wl") dwWlOpen();
+  else if(v === "pdfit") dwPdFit();
   else if(v === "miss") dwMissOpen();
   else if(v === "dv") dwDvOpen();
   else if(v === "sched") dwScheduleOpen();
@@ -2346,7 +2357,7 @@ window.dwPlanChosen = function(f){
   const E = _dwE;
   if(!E || !f) return;
   dwSheetClose();
-  if(E.d.items.length || E.d.cables.length) toast("Devices keep their coordinates — use the same drawing (same origin) so they stay in place");
+  if((E.d.items.length || E.d.cables.length) && !/\.(pdf|png|jpe?g|webp|gif|bmp)$/i.test(f.name || "")) toast("Devices keep their coordinates — use the same drawing (same origin) so they stay in place");
   dwImportFile(E.id, f);
 };
 // ── Layers & view ──

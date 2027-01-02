@@ -300,7 +300,7 @@ function _dwDvMake(E, G){
 // E.dv = {G: the kinds of block, R: what _dwDvMake found, L: the devices as items, ck: the one looked at, hist}
 const DW_DV_MEM = "girek-dw-blocks", DW_DV_SEEN = "girek-dw-asked";
 const _dwDvStore = (k, v) => { try{ if(v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return null; };
-function dwDvCan(E){ return !!(E && E.canEdit && E.bg && E.bg.kind === "dxf"); }
+function dwDvCan(E){ return !!(E && E.canEdit && E.bg && E.bg.kind === "dxf" && !(E.d.bg && E.d.bg.pdf)); }      // v385: a PDF knows no blocks
 window.dwDvOpen = function(area){
   const E = _dwE; if(!dwDvCan(E)) return toast(E && E.bgErr ? "The plan is not loaded" : "This needs a DWG or DXF plan under the drawing");
   const u = dwUpm(E.d); if(!(u > 0)){ dwEdHint(`<span>The devices need the plan's scale first: tap two points a known distance apart.</span><button type="button" onclick="dwSetMode('cal')">Calibrate</button>`, 7000); return; }
@@ -324,7 +324,7 @@ function dwDvList(){
   const E = _dwE, X = E && E.dv; if(!X) return; const n = X.G.reduce((s, g) => s + (g.k ? g.L.length : 0), 0), on = X.G.filter(g => g.rk < 2 || g.k), off = X.G.filter(g => g.rk === 2 && !g.k);
   const row = g => { const i = X.G.indexOf(g), q = g.k && g.sure < 2 && !g.mem; return `<div class="sh-row"><canvas class="sh-th dv-th" data-i="${i}" width="1" height="1" aria-hidden="true"></canvas><div class="sh-m"><b>${escapeHtml(g.nm)}</b><span>\u00D7${g.L.length} \u00B7 ${escapeHtml(g.lb)}</span><div class="sh-s"><select class="${q || (!g.k && g.rk === 1) ? "ask" : ""}" aria-label="What ${escapeHtml(g.nm)} is" onchange="dwDvIs(${i},this.value)">${_dwDvSel(g.k)}</select></div>${g.mem ? `<em class="ok">As you chose before</em>` : q ? `<em>A guess: check it</em>` : !g.k && g.rk === 1 ? `<em>Not recognised: choose what it is, or leave it</em>` : ""}</div></div>`; };
   dwSheet(`${dwSheetHead("Devices from the plan", dwTitleOf(E.d))}<div class="dw-body" id="dvBody">
-    <p class="dw-p">Each symbol of the AutoCAD plan once. What you choose for it counts for all of its places, and is remembered for the next floor.</p>
+    <p class="dw-p">Each symbol of the ${typeof dwPlanNm === "function" ? dwPlanNm(E.d) : "AutoCAD plan"} once. What you choose for it counts for all of its places, and is remembered for the next floor.</p>
     ${on.length ? `<div class="sh-fl">${on.map(row).join("")}</div>` : `<div class="dw-note">No symbol on this plan reads like a camera or another device. Look through the other blocks below.</div>`}${_dwDvWas(E) ? `<div class="dw-note">${DW_DV_WAS}</div>` : ""}
     ${E.d.bld && E.d.bg.nw && !(E.d.items || []).length && typeof dwFlSeen === "function" ? `<button type="button" class="btn btn-secondary btn-sm" onclick="dwDvEnd();dwFlSeen('devices')">No devices on this floor</button>` : ""}
     ${off.length ? `<details class="sh-more" ${X.all || !on.length ? "open" : ""} ontoggle="_dwE&&_dwE.dv&&(_dwE.dv.all=this.open,_dwDvThumbs())"><summary>Other blocks: ${off.length} (doors, furniture \u2026)</summary><div class="sh-fl">${off.map(row).join("")}</div></details>` : ""}
@@ -433,8 +433,8 @@ window.dwDvShown = function(on){ const E = _dwE; if(!E || !E.canEdit || !E.d.cad
 // ── after an import: the walls and the devices are offered once ──────────────
 function _dwDvAny(E){ if(!E.bg || !E.bg.cad || (E.d.cad && (E.d.cad.hd || []).length)) return 0; try{ return _dwDvKinds(E, _dwDvStore(DW_DV_MEM)).reduce((s, g) => s + (g.k && (g.sure > 1) ? g.L.length : 0), 0); }catch(e){ return 0; } }
 function dwDvLoaded(){
-  const E = _dwE; if(!E || !E.d.bg || !dwDvCan(E)) return; const f = E.d.bg.fid, seen = _dwDvStore(DW_DV_SEEN) || [], fresh = E.wlAsk === f, nw = E.d.bg.nw && !seen.includes(f); if(!fresh && !nw) return; E.wlAsk = "";
-  const u = dwUpm(E.d); if(!(u > 0)) return; const w = !(E.d.walls || []).length && ((E.d.bld && E.d.bg.nw && !String(E.d.bld.rv || "").includes("w")) || dwWlGuess(E.bg, u, true).walls.size > 0), v = _dwDvAny(E); if(!w && !v) return;      // v351: a floor of a building is offered its walls whatever its layers are called
+  const E = _dwE; if(!E || !E.d.bg || !E.canEdit || !E.bg || E.bg.kind !== "dxf") return; const f = E.d.bg.fid, seen = _dwDvStore(DW_DV_SEEN) || [], fresh = E.wlAsk === f, nw = E.d.bg.nw && !seen.includes(f); if(!fresh && !nw) return; E.wlAsk = "";
+  const u = dwUpm(E.d); if(!(u > 0)) return; const w = !(E.d.walls || []).length && ((E.d.bld && E.d.bg.nw && !String(E.d.bld.rv || "").includes("w")) || (E.d.bg.pdf && E.d.bg.n > 11) || dwWlGuess(E.bg, u, true).walls.size > 0), v = _dwDvAny(E); if(!w && !v) return;      // v351: a floor of a building is offered its walls whatever its layers are called
   const no = `<button type="button" onclick="dwDvLater()">Not now</button>`, sh = typeof dwShOfBg === "function" ? dwShOfBg(E.bg, E.d).length : 0;
   if(sh > 1) return dwEdHint(`<span>This plan holds ${sh} drawings side by side. Import the file as a building to have each floor over the other, or take the walls and devices of one drawing at a time.</span><button type="button" class="pri" onclick="dwPickPlan(dwPlanChosen)">Import as a building</button>${w ? `<button type="button" onclick="dwWlOpen()">Walls</button>` : ""}${v ? `<button type="button" onclick="dwDvOpen()">Devices</button>` : ""}${no}`);
   if(w) dwEdHint(`<span>Gir\u00EAk can turn this plan's walls${v ? `, then its ${v} cameras and devices,` : ""} into its own, seen in 3D. You check them first.</span><button type="button" class="pri" onclick="dwWlOpen()">${v ? "Walls" : "Show me"}</button>${v ? `<button type="button" onclick="dwDvOpen()">Devices</button>` : ""}${no}`);

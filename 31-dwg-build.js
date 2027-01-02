@@ -1313,8 +1313,8 @@ window.dwArchMore = async function(){
   const E = _dwE; if(!E) return;
   const d = E.d, walls = (d.walls || []).filter(w => w.ty !== "sep").length;
   const v = await uiChoose("Build — more tools", [
-    typeof dwWlCan === "function" && dwWlCan(E) ? {v:"wl", label:"🧱 Walls from the AutoCAD plan — read them, check them, see them in 3D"} : null,
-    typeof dwDvCan === "function" && dwDvCan(E) ? {v:"dv", label:"📷 Devices from the AutoCAD plan — its cameras, readers and more become Girêk's"} : null,      // v350
+    typeof dwWlCan === "function" && dwWlCan(E) ? {v:"wl", label:`🧱 Walls from the ${dwPlanNm(E.d)} — read them, check them, see them in 3D`} : null,
+    typeof dwDvCan === "function" && dwDvCan(E) ? {v:"dv", label:`📷 Devices from the ${dwPlanNm(E.d)} — its cameras, readers and more become Girêk's`} : null,      // v350
     typeof svOpen === "function" && E.canEdit ? {v:"svy", label:"📷 Plan from photos of the site — rooms, walls and doors from labelled photos and measures"} : null,      // v382
     {v:"grid", label:"⊕ Structural grid line"},
     {v:"gridgen", label:"⊞ Generate a structural grid…"},

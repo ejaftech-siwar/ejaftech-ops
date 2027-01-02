@@ -19,7 +19,8 @@
 //
 //  Coordinates are the drawing's own: a DXF keeps its AutoCAD coordinates
 //  and units, so what is exported back to DXF lands exactly on the original
-//  drawing. A PDF or picture is measured in its pixels until it is calibrated.
+//  drawing. The lines of a PDF come in at its scale (162, 164); a picture is
+//  measured in its pixels until it is calibrated.
 //
 //  Storage (free Spark plan): a drawing is one Firestore document (devices,
 //  cables, zones, revisions). Its background is compressed and split into
@@ -1661,7 +1662,7 @@ async function dwBgLoad(d){
   const b = d && d.bg;
   if(!b || !b.fid) return null;
   // v299: an editable background is kept as its objects; the view follows the drawing's edits
-  const cadView = x => x && x.kind === "cadbase" ? (typeof dwCadViewOf === "function" ? dwCadViewOf(x.base, d) : null) : x;
+  const cadView = x => x && x.kind === "cadbase" ? (typeof dwCadViewOf === "function" ? dwCadViewOf(x.base, d) : null) : x && x.kind === "img" && JSON.stringify(x.px || null) !== JSON.stringify(b.px || null) ? dwBgImg(b, x.url) : x;
   if(_dwBgCache.has(b.fid)) return cadView(_dwBgCache.get(b.fid));
   const raw = await dwFileGet(b.fid, b.parts);
   let out;
@@ -1669,7 +1670,7 @@ async function dwBgLoad(d){
     const json = b.enc === "gz" ? await dwGunzip(raw) : raw;
     const j = JSON.parse(json);
     out = j && j.v === 2 && typeof dwCadDecode === "function" ? {kind:"cadbase", base:dwCadDecode(j)} : dwBgDecode(j);
-  } else out = {kind:"img", url:raw, w:Number(b.w) || 0, h:Number(b.h) || 0};
+  } else out = dwBgImg(b, raw);
   _dwBgCache.set(b.fid, out);
   while(_dwBgCache.size > 3) _dwBgCache.delete(_dwBgCache.keys().next().value);
   return cadView(out);
@@ -1868,55 +1869,21 @@ window.dwImpDxfGo = async function(){
 };
 
 // ── PDF ──
+// v385: a page is read as lines where it has lines, or as a picture where it is a scan: the window is in 164.
 async function dwImportPdf(did, file){
+  dwBusy("Import PDF", "Opening the PDF…");
   const lib = (typeof _planLib === "function") ? await _planLib() : null;
-  if(!lib) return;
-  dwBusy("Importing " + file.name, "Opening the PDF…");
+  if(!lib || (typeof dwPdOpen !== "function" && !(typeof needPart === "function" && await needPart("drawings") && typeof dwPdOpen === "function"))){ dwSheetClose(); return; }
   let pdf;
   try{ pdf = await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise; }
   catch(e){
-    dwSheet(`${dwSheetHead("Import failed")}<div class="dw-body"><p class="dw-p">That PDF could not be read — it may be password protected.</p></div>
+    const pw = e && e.name === "PasswordException";
+    dwSheet(`${dwSheetHead("Import failed", file.name)}<div class="dw-body"><p class="dw-p">${pw ? "This PDF is protected by a password. Save a copy without the password, then import the copy." : "This file could not be read as a PDF: it may be damaged, or only partly downloaded."}</p></div>
       <div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`);
     return;
   }
-  window._dwImp = {did, name:file.name, pdf, pages:pdf.numPages};
-  dwSheet(`${dwSheetHead("Import PDF", file.name)}
-  <div class="dw-body">
-    ${pdf.numPages > 1 ? `<label class="dw-lbl">Page</label><select id="dwImpPage">${Array.from({length:pdf.numPages}, (_, i) =>
-      `<option value="${i + 1}">Page ${i + 1}</option>`).join("")}</select>` : ""}
-    <label class="dw-lbl">Sharpness</label>
-    <select id="dwImpRes"><option value="2048">Standard (2048 px)</option><option value="3072" selected>High (3072 px)</option><option value="4096">Very high (4096 px)</option></select>
-    <label class="dw-lbl">Plotted to scale? (optional)</label>
-    <div class="dw-inl"><span>1 :</span><input id="dwImpScale" type="number" inputmode="numeric" min="1" placeholder="e.g. 100"></div>
-    <div class="dw-note">If the PDF was plotted from AutoCAD at a known scale, measurements work at once. Otherwise calibrate in the editor by marking two points a known distance apart.</div>
-  </div>
-  <div class="dw-ft"><button class="btn btn-secondary" onclick="dwImpCancel()">Cancel</button>
-    <button class="btn btn-primary" onclick="dwImpPdfGo()">Import</button></div>`, {sticky:true});
+  return dwPdOpen(did, file, pdf);
 }
-window.dwImpPdfGo = async function(){
-  const I = window._dwImp; if(!I || !I.pdf) return;
-  const pageNo = Number(_dwVal("dwImpPage")) || 1, W = Number(_dwVal("dwImpRes")) || 3072, N = Number(_dwVal("dwImpScale")) || 0;
-  dwBusy("Importing " + I.name, `Rendering page ${pageNo}…`);
-  try{
-    const page = await I.pdf.getPage(pageNo);
-    const base = page.getViewport({scale:1});
-    const sc = Math.max(0.2, Math.min(8, W / base.width));
-    let vp = page.getViewport({scale:sc});
-    if(vp.width * vp.height > 16.7e6){ vp = page.getViewport({scale:sc * Math.sqrt(16.7e6 / (vp.width * vp.height))}); }
-    const cv = document.createElement("canvas");
-    cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-    const cx = cv.getContext("2d");
-    cx.fillStyle = "#FFFFFF"; cx.fillRect(0, 0, cv.width, cv.height);
-    await page.render({canvasContext:cx, viewport:vp}).promise;
-    const url = cv.toDataURL("image/jpeg", 0.8);
-    const pageMm = base.width * 25.4 / 72;
-    const upm = N > 0 ? (cv.width / pageMm) * 1000 / N : 0;
-    await dwSaveRaster(I.did, url, cv.width, cv.height, {kind:"pdf", name:I.name, page:pageNo, upm, plot:N || 0});
-  }catch(e){
-    dwSheet(`${dwSheetHead("Import failed")}<div class="dw-body"><p class="dw-p">${escapeHtml((e && e.message) || "The page could not be rendered")}</p></div>
-      <div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`);
-  }
-};
 // ── Picture ──
 function dwImgToJpeg(file, maxSide, q){
   return new Promise((resolve, reject) => {
@@ -1952,14 +1919,21 @@ async function dwImportImage(did, file){
 async function dwSaveRaster(did, url, w, h, m){
   dwBusyMsg(`Saving ${(url.length / 1048576).toFixed(1)} MB…`);
   const f = await dwFilePut(url, {did, kind:"bg", enc:"url", onProgress:(a, n) => dwBusyMsg(n > 1 ? `Saving part ${a} of ${n}…` : "Saving…")});
-  _dwBgCache.set(f.fid, {kind:"img", url, w, h});
   const bg = {kind:m.kind, fid:f.fid, parts:f.parts, enc:"url", bytes:f.bytes, name:m.name, w, h, page:m.page || 0, plot:m.plot || 0,
     ext:{minX:0, minY:-h, maxX:w, maxY:0}, at:dwNow(), by:dwMe()};
-  await dwApplyBg(did, bg, {org:[0, 0], upm:m.upm || 0, units:"px"});
+  if(m.scan) bg.scan = 1; if(m.sk) bg.sk = m.sk; if(m.pdf) bg.pdf = m.pdf;
+  // v385: what is drawn already keeps its place and its scale: the picture is laid under it. px: units for a point of the picture, its left and its upper edge
+  const A = m.place || (typeof dwPdUnder === "function" ? dwPdUnder(did, w, h) : null);
+  if(A && A.px){ const q = bg.px = A.px; bg.ext = {minX:q.x, minY:q.y - h * q.k, maxX:q.x + w * q.k, maxY:q.y}; }
+  _dwBgCache.set(f.fid, dwBgImg(bg, url));
+  if(A && A.off && typeof _dwE !== "undefined" && _dwE && _dwE.id === did) _dwE.pdOff = f.fid;
+  await dwApplyBg(did, bg, {org:A ? A.org || [0, 0] : [0, 0], upm:A ? A.upm || 0 : m.upm || 0, units:A ? A.units || "px" : "px"});
   window._dwImp = null;
   dwSheetClose();
-  saveToast(m.upm ? "Background imported ✓ — scale set from the PDF" : "Background imported ✓ — calibrate it to measure");
+  saveToast(A && A.upm ? "Background imported ✓ — at the scale of the drawing" : m.upm ? "Background imported ✓ — scale set from the PDF" : "Background imported ✓ — calibrate it to measure");
 }
+// A picture under a drawing as it is painted: its points, and where it lies when it does not start at 0, 0 with one unit for a point.
+function dwBgImg(b, url){ const o = {kind:"img", url, w:Number(b.w) || 0, h:Number(b.h) || 0}; if(b.px && b.px.k > 0) o.px = b.px; return o; }
 // Put a new background on a drawing: through the editor when it is open
 // (so nothing unsaved is lost), straight to the database otherwise.
 async function dwApplyBg(did, bg, extra){
@@ -1974,10 +1948,11 @@ async function dwApplyBg(did, bg, extra){
   dwSymBack(rec); if(x.many) dwSymFor(rec, x.many);  // v350
   delete rec.cad;                                    // v299: edits belonged to the old background
   if(x.upm > 0 || !rec.cal) rec.upm = x.upm || 0;
+  if(x.upm > 0) delete rec.cal;                      // v385: as in the open editor
   rec.updatedAt = dwNow(); rec.updatedBy = dwMe();
   const how = await fbSave("drawings", rec);
   if(!how) throw new Error("the drawing could not be saved");
-  Object.assign(cur, rec);
+  Object.assign(cur, rec); ["cad", "cal"].forEach(k => { if(!(k in rec)) delete cur[k]; });
   if(old && old.fid && old.fid !== bg.fid && !dwFileInUse(old.fid, did)) dwFileDel(old.fid, old.parts);
   return true;
 }
@@ -2040,7 +2015,7 @@ function renderDrawings(){
     <select onchange="window._dwF.st=this.value;render()"><option value="">Any status</option>${Object.keys(DW_STATUS).map(s => `<option value="${s}" ${s === F.st ? "selected" : ""}>${DW_STATUS[s].lb}</option>`).join("")}</select>
   </div>` : ""}
   ${!all.length ? `<div class="card"><div class="empty empty2"><span class="e-ic">\u{1F4D0}</span><div class="e-t">No drawings yet</div>
-      <div class="e-m">${edit ? "Start from a ready-made plan (length and width only), an AutoCAD DXF, a PDF plan, a picture or a blank sheet." : "Drawings shared with you will appear here."}</div></div></div>`
+      <div class="e-m">${edit ? "Start from a ready-made plan (length and width only), an AutoCAD DWG or DXF, a PDF plan, a picture or a blank sheet." : "Drawings shared with you will appear here."}</div></div></div>`
     : !list.length ? `<div class="card"><div class="empty">No drawing matches these filters.</div></div>`
     : Object.keys(groups).map(g => `<div class="dw-grp"><div class="dw-grp-h">${typeof prjMark === "function" ? prjMark(g, 16) : ""}${escapeHtml(g)} <span>${groups[g].length}</span></div>
         <div class="dw-grid">${typeof dwBldCards === "function" ? dwBldCards(groups[g]) : groups[g].map(dwCardHTML).join("")}</div></div>`).join("")}`;
@@ -2049,7 +2024,7 @@ function dwCardHTML(d){
   const st = DW_STATUS[d.status || "draft"] || DW_STATUS.draft, sc = dwSystemsOf(d), pr = dwProgress(d);
   const sys = DW_SYS_ORDER.filter(s => sc[s]).map(s => `<span class="dw-chip" style="--c:${DW_SYS[s].c}"><i></i>${DW_SYS[s].lb} ${sc[s]}</span>`).join("");
   const where = [d.area, d.site].filter(Boolean).join(" · ");
-  const bgLb = d.bg && d.bg.kind ? ({dxf:"DXF", pdf:"PDF", img:"Picture"}[d.bg.kind] || "") : "";
+  const bgLb = d.bg && d.bg.pdf ? "PDF" : d.bg && d.bg.kind ? ({dxf:"DXF", pdf:"PDF", img:"Picture"}[d.bg.kind] || "") : "";
   const nw = (d.walls || []).filter(w => w.ty !== "sep").length, nr = (d.rooms || []).length;
   const bld = nw || nr ? `<span class="dw-chip" style="--c:#5F6E82"><i></i>Building${nr ? ` · ${nr} room${nr === 1 ? "" : "s"}` : ` · ${nw} wall${nw === 1 ? "" : "s"}`}</span>` : "";
   const pI = typeof prjIdent === "function" ? prjIdent(d.project) : null;                 // v341

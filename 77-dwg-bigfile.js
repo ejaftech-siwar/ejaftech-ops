@@ -763,13 +763,14 @@ function _dwBigSay(m){
   bar.firstChild.style.width = (p * 100).toFixed(1) + "%"; bar.setAttribute("aria-valuenow", Math.round(p * 100));
   t.textContent = `${B.stage}: ${_dwMB(m.at)} of ${_dwMB(B.size)} MB`;
 }
+const _dwBigKind = x => x.fromDwg ? "Import DWG" : x.fromPdf ? "Import PDF" : "Import DXF";      // v385: the pages of a PDF
 // A large DXF: {file, zip} as the reader takes it; x: {name, fromDwg, warn}.
 async function dwBigOpen(did, src, x){
   if(_dwBig) dwBigDrop();
   const B = _dwBig = {did, name:x.name, src, size:src.zip ? src.zip.u : src.file.size, x, busy:true, stage:"Looking through the file", S:null, mode:"", area:null, pick:-1, off:null};
   B.S = x.S || dwBigSession(_dwBigSay); if(x.S) x.S.say = _dwBigSay;
   try{ B.crash = localStorage.getItem(DW_BIG_MARK) === x.name + "|" + B.size; }catch(e){}
-  _dwBigBar(x.fromDwg ? "Import DWG" : "Import DXF", x.name);
+  _dwBigBar(_dwBigKind(x), x.name);
   let sc = x.sc || null; x.S = x.sc = null;
   try{ if(!sc) sc = await B.S.run("scan", src); }
   catch(e){ if(_dwBig !== B) return; B.S.end(); _dwBigFail(e); _dwBig = null; return; }
@@ -783,7 +784,7 @@ async function dwBigOpen(did, src, x){
   B.ext = _dwBigExt(B);
   const span = B.ext ? Math.max(B.ext[2] - B.ext[0], B.ext[3] - B.ext[1]) : 0;
   B.unit = DW_INSUNITS[sc.hdr.ins] || (span >= 5000 ? "mm" : span >= 400 ? "cm" : "m");
-  dwShInit(B);
+  dwShInit(B); if(x.fromPdf) B.keep.delete("PDF page edge");      // v385: the edges of the pages say where each drawing ends, and stay out
   if(B.fl){                                                             // v351: each drawing looked at whole: where it ends, its lift, stairs and columns
     B.busy = true; B.stage = `Looking at the ${B.fl.length} drawings`;
     try{ await dwShFine(B.S, B.fl, [...B.keep], (DW_UNITS[B.unit] || DW_UNITS.mm).upm); }catch(e){ if(_dwBig !== B) return; }
@@ -895,7 +896,7 @@ window.dwBigPanel = function(){
   B.busy = false;
   if(B.fl && B.what === "bld") return dwShPanel();              // v350: a building, one drawing for each floor (80)
   const sc = B.sc, L = sc.layers, U = Object.keys(DW_UNITS), hat = L.some(l => l.h > 0);
-  dwSheet(`${dwSheetHead(B.x.fromDwg ? "Import DWG" : "Import DXF", B.name)}
+  dwSheet(`${dwSheetHead(_dwBigKind(B.x), B.name)}
   <div class="dw-body" id="bgBody">
     ${_dwShSeg(B)}
     <div class="dw-kv">
@@ -1026,7 +1027,7 @@ window.dwBigGo = async function(mode){
   if(mode){ B.mode = mode; B.own = true; B.est = _dwBigEst(B); }
   B.busy = true; B.stage = "Reading what you chose";
   try{ localStorage.setItem(DW_BIG_MARK, B.name + "|" + B.size); }catch(e){}
-  _dwBigBar(B.x.fromDwg ? "Import DWG" : "Import DXF", B.name);
+  _dwBigBar(_dwBigKind(B.x), B.name);
   let r;
   try{ r = await B.S.run("load", {keep:[...B.keep], area:B.area, mode:B.mode, texts:B.texts, hatch:B.hatch, fine:false, maxV:DW_BIG_MAXV, maxE:DW_BIG_MAXE, maxB:3e8, tol:B.tol, min:B.min, goal:DW_BIG_LIGHT, clip:true, top:(DW_UNITS[B.unit] || DW_UNITS.mm).upm * 1.2}); }
   catch(e){ if(_dwBig !== B) return; B.busy = false; try{ localStorage.removeItem(DW_BIG_MARK); }catch(x){} return _dwBigFail(e, !B.S.over && (e.dw !== "mem")); }
@@ -1056,7 +1057,7 @@ window.dwBigSave = async function(){
   try{
     const f = await dwFilePut(r.data, {did:B.did, kind:"bg", enc:r.enc, onProgress:(a, n) => dwBusyMsg(n > 1 ? `Saving part ${a} of ${n}…` : "Saving…")});
     const bg = {kind:"dxf", fid:f.fid, parts:f.parts, enc:f.enc, bytes:f.bytes, name:B.name, ext:r.ext, layers:r.L.map(l => ({n:l[0], c:l[1]})), units:B.unit, ver:r.hdr.ver || "", at:dwNow(), by:dwMe()};
-    if(r.mode === "cad"){ bg.cad = 2; bg.n = r.n; }
+    if(r.mode === "cad"){ bg.cad = 2; bg.n = r.n; } if(B.x && B.x.fromPdf) bg.pdf = {n:B.x.fromPdf};
     const ms = dwMissOf(B.sc); if(ms.length) bg.miss = _dwShMiss(ms);              // v350: also said later, from the drawing's menu
     if(!B.area && B.sheets.length > 1) bg.many = B.sheets.length;                   // and that it holds several drawings side by side
     B.res = null; r.data = "";

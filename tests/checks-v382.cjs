@@ -131,7 +131,7 @@ W("the windows that hold a page of their own, the reports and the viewer of docu
 head("v382 · FILES");
 {
   const L = ["154-dwg-dcadd", "155-dwg-ceilings", "156-dwg-heights", "157-dwg-sitegeo", "158-dwg-sitephoto", "159-dwg-try3d", "160-dwg-calm3d", "161-dwg-sitevideo"], core = src("01-core.js"), sw = src("sw.js"), rd = src("README.md"), en = src("CHANGELOG.md").split(/^## /m).find(s => s.startsWith("v382 ")) || "";
-  W("the eight new files load after the others and are kept for work without a network, and the last one holds the mark that the part is whole", core.replace(/",\s*"/g, '","').includes(`"153-dwg-facephoto.js",${L.map(f => `"${f}.js"`).join(",")}]`) && L.every(f => sw.includes(`./min/${f}.js`) && exists(`min/${f}.js`)) && /function _dwNetReady\(\)\{ return true; \}\s*$/.test(src("161-dwg-sitevideo.js")) && L.slice(0, -1).every(f => !/_dwNetReady/.test(src(f + ".js"))));
+  W("the eight new files load after the others and are kept for work without a network; the mark that the part is whole stands in the last file alone (v385 added three after them)", core.replace(/",\s*"/g, '","').includes(`"153-dwg-facephoto.js",${L.map(f => `"${f}.js"`).join(",")}`) && L.every(f => sw.includes(`./min/${f}.js`) && exists(`min/${f}.js`)) && L.every(f => !/_dwNetReady/.test(src(f + ".js"))));
   W("the README and the release notes name what is new, where its figures come from, and what was not read or tried", L.every(f => rd.includes("`" + f + ".js`")) && rd.includes("tests/checks-v382.cjs") && /Rockfon/.test(en) && /TIA-569/.test(en) && /MSR-TR-2003-39/.test(en) && /Not read at the source/.test(en) && /Known limits/.test(en) && /What counts otherwise/.test(en));
 }
 };
