@@ -191,7 +191,7 @@ function dwBldCardHTML(id, hits){
   const st = Object.keys(by).length === 1 ? DW_STATUS[Object.keys(by)[0]] || DW_STATUS.draft : null, pct = n ? Math.round(done / n) : 0;
   const where = [d.area, d.site].filter(Boolean).join(" \u00B7 "), last = F.slice().sort((p, q) => String(q.updatedAt || "").localeCompare(String(p.updatedAt || "")))[0];
   const pI = typeof prjIdent === "function" ? prjIdent(d.project) : null, a = jsArg(id);
-  return `<div class="dw-card bl-card"${pI ? ` style="border-top:3px solid ${pI.color}"` : ""} role="button" tabindex="0" onclick="dwBldOpen(${a})" onkeydown="if(event.key==='Enter'&&event.target===this)dwBldOpen(${a})">
+  return `<div class="dw-card bl-card" data-k="b:${escapeHtml(id)}"${pI ? ` style="border-top:3px solid ${pI.color}"` : ""} role="button" tabindex="0" onclick="dwBldOpen(${a})" onkeydown="if(event.key==='Enter'&&event.target===this)dwBldOpen(${a})">
     <div class="dw-card-top"><span class="dw-no">${escapeHtml(b.no || "\u2014")}</span><span class="dw-rev">\u{1F3E2} ${F.length} floor${F.length === 1 ? "" : "s"}</span>
       ${st ? `<span class="dw-stp" style="--c:${st.c}">${st.lb}</span>` : ""}
       <button type="button" class="dw-more" aria-label="More" onclick="event.stopPropagation();dwBldMenu(${a})">\u22EF</button></div>

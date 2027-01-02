@@ -2009,11 +2009,12 @@ function renderDrawings(){
     </div>
     ${denied ? `<div class="dw-warn" style="margin-top:10px">⚠ Drawings are blocked by the Firestore rules. Publish the newest rules file (<b>firestore-rules-v72</b> or later) in the Firebase console.</div>` : ""}
   </div>
-  ${all.length ? `<div class="dw-filt">
+  ${all.length ? `<div class="dw-filt${edit ? " sl" : ""}">
     <input type="search" placeholder="Search drawings…" value="${escapeHtml(F.q)}" oninput="dwSearchSet(this.value)">
     <select onchange="window._dwF.project=this.value;render()"><option value="">All projects</option>${projects.map(p => `<option value="${escapeHtml(p)}" ${p === F.project ? "selected" : ""}>${escapeHtml(p)}</option>`).join("")}</select>
     <select onchange="window._dwF.sys=this.value;render()"><option value="">All systems</option>${DW_SYS_ORDER.map(s => `<option value="${s}" ${s === F.sys ? "selected" : ""}>${DW_SYS[s].lb}</option>`).join("")}</select>
     <select onchange="window._dwF.st=this.value;render()"><option value="">Any status</option>${Object.keys(DW_STATUS).map(s => `<option value="${s}" ${s === F.st ? "selected" : ""}>${DW_STATUS[s].lb}</option>`).join("")}</select>
+    ${edit ? `<button type="button" class="dw-sl" id="dwSlOn" aria-pressed="${!!_dwSl}" onclick="dwSlStart()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5l1.8 1.8L9 5M4 16.5l1.8 1.8L9 15M13 7h7M13 17h7"/></svg>Select</button>` : ""}
   </div>` : ""}
   ${!all.length ? `<div class="card"><div class="empty empty2"><span class="e-ic">\u{1F4D0}</span><div class="e-t">No drawings yet</div>
       <div class="e-m">${edit ? "Start from a ready-made plan (length and width only), an AutoCAD DWG or DXF, a PDF plan, a picture or a blank sheet." : "Drawings shared with you will appear here."}</div></div></div>`
@@ -2029,7 +2030,7 @@ function dwCardHTML(d){
   const nw = (d.walls || []).filter(w => w.ty !== "sep").length, nr = (d.rooms || []).length;
   const bld = nw || nr ? `<span class="dw-chip" style="--c:#5F6E82"><i></i>Building${nr ? ` · ${nr} room${nr === 1 ? "" : "s"}` : ` · ${nw} wall${nw === 1 ? "" : "s"}`}</span>` : "";
   const pI = typeof prjIdent === "function" ? prjIdent(d.project) : null;                 // v341
-  return `<div class="dw-card"${pI ? ` style="border-top:3px solid ${pI.color}"` : ""} role="button" tabindex="0" onclick="dwOpen(${jsArg(d.id)})" onkeydown="if(event.key==='Enter')dwOpen(${jsArg(d.id)})">
+  return `<div class="dw-card" data-k="d:${escapeHtml(d.id)}"${pI ? ` style="border-top:3px solid ${pI.color}"` : ""} role="button" tabindex="0" onclick="dwOpen(${jsArg(d.id)})" onkeydown="if(event.key==='Enter')dwOpen(${jsArg(d.id)})">
     <div class="dw-card-top"><span class="dw-no">${escapeHtml(d.sheetNo || "—")}</span>${d.rev ? `<span class="dw-rev">Rev ${escapeHtml(d.rev)}</span>` : ""}
       <span class="dw-stp" style="--c:${st.c}">${st.lb}</span>
       <button type="button" class="dw-more" aria-label="More" onclick="event.stopPropagation();dwCardMenu(${jsArg(d.id)})">⋯</button></div>
@@ -2049,13 +2050,79 @@ window.dwCardMenu = async function(id){
     {v:"plan", label:d.bg && d.bg.fid ? "📐 Replace the plan — DWG, DXF, ZIP, PDF or picture" : "📐 Add a plan — DWG, DXF, ZIP, PDF or picture", disabled:!edit, note:edit ? "" : "Needs edit rights"},
     {v:"dup", label:"Duplicate", disabled:!edit, note:edit ? "" : "Needs edit rights"},
     typeof dwBldPut === "function" && !(d.bld && d.bld.id) ? {v:"bld", label:"\u{1F3E2} Put in a building of several floors\u2026", disabled:!edit, note:edit ? "" : "Needs edit rights"} : null,
-    {v:"del", label:"Delete", danger:true, disabled:!edit, note:edit ? "" : "Needs edit rights"}], {title:d.sheetNo || "Drawing"});
+    edit && (state.drawings || []).length > 1 ? {v:"sel", label:"\u2611 Select several\u2026"} : null,
+    {v:"del", label:"Delete", danger:true, disabled:!edit, note:edit ? "" : "Needs edit rights"}].filter(Boolean), {title:d.sheetNo || "Drawing"});
   if(v === "open") dwOpen(id);
   else if(v === "plan") dwPickPlan(async f => { await dwOpen(id); if(_dwE && _dwE.id === id) dwPlanChosen(f); });
   else if(v === "dup") dwDuplicate(id);
   else if(v === "bld") dwBldPut(id);
+  else if(v === "sel") dwSlStart("d:" + id);
   else if(v === "del") dwDelete(id);
 };
+
+// ── Several at once (v389) ──────────────────────────────────────────────────
+// Ticked among the cards, deleted together. In by the button "Select", by a long press on a card, or from its menu; while it is on, a tap ticks a card
+// and opens nothing. A building is one card and stands for all its floors. What is ticked stays so when the search or a filter changes, and the bar says
+// how much of it is out of sight.
+let _dwSl = null;      // {S: the keys of the cards that are ticked ("d:" a drawing, "b:" a building), busy}
+const _dwSlIds = k => k[0] === "b" ? (typeof dwBldRaw === "function" ? dwBldRaw(k.slice(2)).map(d => d.id) : []) : (state.drawings || []).some(d => d.id === k.slice(2)) ? [k.slice(2)] : [];
+function _dwSlCards(){ const c = document.getElementById("content"); return c && c.querySelectorAll ? Array.from(c.querySelectorAll(".dw-card[data-k]")) : []; }
+window.dwSlStart = function(k){      // without a card: the button, which ends it as well
+  if(_dwSl && !k) return dwSlEnd(); if(!dwCanEdit()) return toast("Needs edit rights"); if(!_dwSl) _dwSl = {S:new Set(), busy:false}; if(k) _dwSl.S.add(k); dwSlSee();
+};
+window.dwSlEnd = function(){ if(_dwSl && _dwSl.busy) return; _dwSl = null; dwSlSee(); };
+window.dwSlTap = function(k){ const Q = _dwSl; if(!Q || Q.busy || !k) return; if(Q.S.has(k)) Q.S.delete(k); else Q.S.add(k); dwSlSee(); };
+window.dwSlAll = function(){ const Q = _dwSl; if(!Q || Q.busy) return; const L = _dwSlCards().map(c => c.dataset.k), on = L.length && L.every(k => Q.S.has(k)); L.forEach(k => on ? Q.S.delete(k) : Q.S.add(k)); dwSlSee(); };
+// The cards, the button and the bar as they have to be now. Called after every drawing of a page too (renderTab, 01): leaving the page ends it.
+function dwSlSee(){
+  if(_dwSl && !_dwSl.busy && (state.tab !== "Drawings" || !dwCanEdit() || !(state.drawings || []).length)) _dwSl = null;
+  const Q = _dwSl, b = document.body; if(!b || !b.classList) return; b.classList.toggle("dw-slct", !!Q); let bar = document.getElementById("dwSlBar"); const btn = document.getElementById("dwSlOn"); if(btn && btn.setAttribute) btn.setAttribute("aria-pressed", String(!!Q));
+  if(Q) [...Q.S].forEach(k => { if(!_dwSlIds(k).length) Q.S.delete(k); }); const C = _dwSlCards();
+  C.forEach(c => { const on = !!Q && Q.S.has(c.dataset.k); c.classList.toggle("on", on); if(Q){ c.setAttribute("role", "checkbox"); c.setAttribute("aria-checked", String(on)); } else if(c.hasAttribute("aria-checked")){ c.setAttribute("role", "button"); c.removeAttribute("aria-checked"); } });
+  if(!Q){ if(bar && bar.isConnected) bar.remove(); return; }
+  if(!bar || !bar.isConnected){ bar = document.createElement("div"); bar.id = "dwSlBar"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Drawings that are ticked"); b.appendChild(bar); }
+  const seen = new Set(C.map(c => c.dataset.k)), n = Q.S.size, ids = new Set([...Q.S].flatMap(_dwSlIds)).size, far = [...Q.S].filter(k => !seen.has(k)).length, all = seen.size > 0 && [...seen].every(k => Q.S.has(k));
+  const sub = Q.busy ? "Please wait" : !n ? "Tap the ones you want" : [ids !== n ? `${ids} drawings with the floors` : "", far ? `${far} not shown now` : ""].filter(Boolean).join(" \u00B7 ");
+  uiPatch(bar, `<button type="button" class="sl-x" aria-label="Stop selecting" ${Q.busy ? "disabled" : ""} onclick="dwSlEnd()">\u2715</button><div class="sl-n" aria-live="polite"><b>${Q.busy ? `Moving ${Q.busy}\u2026` : n ? `${n} selected` : "None selected"}</b>${sub ? `<span>${sub}</span>` : ""}</div>
+    <button type="button" class="btn btn-secondary" ${Q.busy || !seen.size ? "disabled" : ""} onclick="dwSlAll()">${all ? "None" : `All ${seen.size}`}</button><button type="button" class="btn sl-del${n ? "" : " no"}" ${Q.busy ? "disabled" : ""} onclick="dwSlDel()">Delete</button>`);
+}
+window.dwSlDel = async function(){
+  const Q = _dwSl; if(!Q || Q.busy) return; if(!dwCanEdit()) return toast("Needs edit rights"); if(!Q.S.size) return toast("Tap the drawings that you want to delete first");
+  const K = [...Q.S], seen = new Set(_dwSlCards().map(c => c.dataset.k)), of = k => _dwSlIds(k).map(id => state.drawings.find(d => d.id === id)), L = [...new Map(K.flatMap(of).map(d => [d.id, d])).values()]; if(!L.length) return dwSlSee();
+  const nm = k => { const F = of(k), d = F[0], b = k[0] === "b" && d.bld; return (b ? `${b.nm || dwTitleOf(d)}, the building with all ${F.length} floors` : [d.sheetNo, dwTitleOf(d)].filter(Boolean).join(" ")) + (seen.has(k) ? "" : " (not shown now)"); };
+  const dev = L.reduce((n, d) => n + (d.items || []).filter(dwCountable).length, 0), st = {}; L.forEach(d => { const s = d.status || "draft"; if(s !== "draft") st[s] = (st[s] || 0) + 1; }); const done = Object.keys(st).map(s => `${st[s]} ${(DW_STATUS[s] || {lb:s}).lb}`).join(", ");
+  const big = L.filter(d => _binTooBig(_withoutId({...d}))), go = L.filter(d => !big.includes(d)), one = L.length === 1, MOST = 9;
+  if(!go.length) return toast("These are too large for the Recycle Bin: delete them one by one from their menu", 5000);
+  if(!await uiConfirm(`Move ${one ? "this drawing" : `${go.length} drawing${go.length === 1 ? "" : "s"}`} to the Recycle Bin?\n\n${K.slice(0, MOST).map(k => "\u2022 " + nm(k)).join("\n")}${K.length > MOST ? `\n\u2022 and ${K.length - MOST} more` : ""}\n\n${dev ? `${dev.toLocaleString("en-GB")} device${dev === 1 ? "" : "s"}, and the` : "The"} cables and revisions on ${one ? "it" : "them"} go too.${done ? ` Not drafts: ${done}.` : ""} ${one ? "It" : "They"} can be restored for 30 days.${big.length ? `\n\n${big.length} too large for the bin ${big.length === 1 ? "stays" : "stay"}: delete ${big.length === 1 ? "it" : "them"} from the menu of the card.` : ""}`, {okText:one ? "Move to bin" : `Move ${go.length} to bin`, danger:true})) return;
+  if(_dwSl !== Q || Q.busy) return; Q.busy = go.length === 1 ? "1 drawing" : `${go.length} drawings`; dwSlSee(); let r = null; try{ r = await dwBinMany(go.map(d => d.id)); } finally { Q.busy = false; }
+  if(r && !r.left.length && !big.length) _dwSl = null; else if(r) Q.S = new Set([...Q.S].filter(k => _dwSlIds(k).some(id => r.left.includes(id) || big.some(d => d.id === id))));
+  dwSlSee(); if(state.tab === "Drawings") render();
+};
+// Several drawings to the Recycle Bin, and one Undo for all of them: {done, left: those that stayed}
+async function dwBinMany(ids){
+  const L = ids.map(id => (state.drawings || []).find(d => d.id === id)).filter(Boolean), gone = [], t = (n, s) => `${n} drawing${n === 1 ? "" : "s"}${s}`;
+  const r = await runBulk("drawings-delete", L, async d => { const data = _withoutId(dwClone(d)), out = {}; await bulkMust(fbDelete("drawings", d.id, out)); gone.push({id:d.id, data, tid:out.tid || null}); }, "Moving drawing"); if(!r) return null;
+  const left = L.filter(d => !gone.some(g => g.id === d.id)).map(d => d.id);
+  if(gone.length){
+    const g0 = gone[0]; _undoBuf = {col:"drawings", id:g0.id, data:g0.data, trashId:g0.tid, onUndo:async () => {
+      const {db, doc, setDoc, deleteDoc} = window.__fb, q = await runBulk("drawings-delete", gone.slice(1), async g => { await _ackWrite(setDoc(doc(db, "drawings", g.id), g.data)); if(g.tid) try{ await _ackWrite(deleteDoc(doc(db, "trash", g.tid))); }catch(e){ /* the copy stays in the bin, which does no harm */ } }, "Restoring drawing");
+      if(typeof _dwBldAgain === "function") _dwBldAgain(); if(state.tab === "Drawings" && !_dwE) render(); return q && q.failed ? ` ${gone.length - q.failed} of ${gone.length}, the others are in the Recycle Bin` : gone.length > 1 ? ` ${t(gone.length, "")}` : "";
+    }};
+    showUndoBar(left.length ? `${gone.length} of ${L.length} moved to the Recycle Bin` : `${t(gone.length, "")} moved to the Recycle Bin`, gone.length > 1 ? 10000 : 0);
+  }
+  if(left.length) toast(`\u26A0 ${t(left.length, "")} could not be moved and ${left.length === 1 ? "is" : "are"} still here. Try again`, 5000);
+  return {done:gone.length, left};
+}
+// While it is on, every touch of a card ticks it, also on its floors and its menu. A long press on a card starts it.
+(() => {
+  const card = t => t && t.closest ? t.closest("#content .dw-card[data-k]") : null; let hold = 0, at = null, held = 0;
+  const off = () => { clearTimeout(hold); hold = 0; at = null; };
+  document.addEventListener("click", e => { if(held && Date.now() - held < 900){ held = 0; if(card(e.target)){ e.preventDefault(); e.stopPropagation(); } return; } held = 0; if(!_dwSl) return; const c = card(e.target); if(!c) return; e.preventDefault(); e.stopPropagation(); dwSlTap(c.dataset.k); }, true);
+  document.addEventListener("keydown", e => { if(!_dwSl || (e.key !== "Enter" && e.key !== " ")) return; const c = card(e.target); if(!c) return; e.preventDefault(); e.stopPropagation(); dwSlTap(c.dataset.k); }, true);
+  document.addEventListener("pointerdown", e => { off(); held = 0; const c = card(e.target); if(!c || _dwSl || !e.isPrimary || e.pointerType === "mouse" || e.target.closest("button") || !dwCanEdit()) return; at = [e.clientX, e.clientY]; const k = c.dataset.k; hold = setTimeout(() => { off(); if(_dwSl || !c.isConnected) return; held = Date.now(); try{ if(navigator.vibrate) navigator.vibrate(15); }catch(x){} dwSlStart(k); }, 520); }, {capture:true, passive:true});
+  document.addEventListener("pointermove", e => { if(at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 9) off(); }, {capture:true, passive:true});
+  ["pointerup", "pointercancel", "scroll"].forEach(n => document.addEventListener(n, () => { if(held) held = Date.now(); off(); }, {capture:true, passive:true}));
+})();
 // v306: add or replace a drawing's plan after it was made. The file picker is
 // opened straight from the tap, as phones require.
 window.dwPickPlan = function(then){

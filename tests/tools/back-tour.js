@@ -105,6 +105,7 @@ window.BKT = (() => {
     {n:"a note to be put down", t:"Drawings", pre:async () => { await dwOpen("1"); }, go:() => { _dwE.pnAdd = true; }, s:"ed.note"},
     {n:"a question over a window over the drawing", t:"Drawings", pre:async () => { await dwOpen("1"); dwLayersOpen(); }, go:() => { uiChoose("Pick", [{v:1, label:"One"}]); }, s:".ui-dlg-wrap", x:".ui-dlg-b.cancel"},
     {n:"plan from photos", t:"Drawings", pre:async () => { await dwOpen("1"); }, go:() => { svOpen(); }, s:".dwx", x:"#svw .dw-ib"},
+    {n:"drawings that are ticked", t:"Drawings", go:() => { dwSlStart("d:1"); }, s:"#dwSlBar", x:"#dwSlBar .sl-x"},
     {n:"a building", t:"Drawings", go:() => { dwBldOpen("bb"); }, s:".dwx", x:"#dwBld .dw-ib"},
     {n:"a floor of it", t:"Drawings", pre:() => { dwBldOpen("bb"); }, go:async () => { await dwBldGoFloor("3"); await wait(50); }, same:1, s:"#dwEd", x:"#dwEd .dw-ib"}
   ];

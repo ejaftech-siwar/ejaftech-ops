@@ -1843,7 +1843,7 @@ body:has(#moreSheet.open) #fab,body:has(#moreSheet.open) #fabSheet{display:none 
 #undoBar .ub-btn{background:var(--brand-acc);color:var(--brand-acc-on);border:none;border-radius:20px;padding:0 18px;min-height:40px;font:inherit;font-weight:800;cursor:pointer;flex:none}
 #undoBar .ub-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #undoBar::after{content:"";position:absolute;left:18px;right:18px;bottom:3px;height:2px;border-radius:2px;background:rgba(255,255,255,.4);transform-origin:left center;transform:scaleX(0)}
-#undoBar.run::after{animation:ubTick 5s linear forwards}
+#undoBar.run::after{animation:ubTick var(--ub-ms,5s) linear forwards}
 @keyframes ubTick{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 body.has-bnav #undoBar{bottom:calc(var(--bnav-h,64px) + 12px)}
 @media (prefers-reduced-motion:reduce){#undoBar{transition:none}#undoBar.run::after{animation:none}}
@@ -2692,8 +2692,33 @@ svg.sh-th{flex:none}
 .dw-head-r{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .dw-sub{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.55}
 .dw-filt{display:grid;grid-template-columns:2fr 1.4fr 1fr 1fr;gap:8px;margin:0 0 10px}
+/* v389: several drawings ticked at once */
+.dw-filt.sl{grid-template-columns:2fr 1.4fr 1fr 1fr auto}
+.dw-sl{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 15px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink-brand);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.dw-sl svg{width:17px;height:17px;flex:none}
+.dw-sl[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:transparent}
+body.dw-slct .dw-card{position:relative}
+body.dw-slct .dw-card .dw-card-top{padding-left:31px;min-height:28px}
+body.dw-slct .dw-card .dw-more{visibility:hidden}
+body.dw-slct .dw-card .bl-chips{pointer-events:none}
+body.dw-slct .dw-card::before{content:"";position:absolute;left:11px;top:12px;width:22px;height:22px;border:2px solid var(--muted);border-radius:50%;box-sizing:border-box;background:var(--card)}
+body.dw-slct .dw-card.on{border-color:var(--ok-ink,#2E7D32);box-shadow:0 0 0 2px var(--ok-ink,#2E7D32)}
+body.dw-slct .dw-card.on::before{border-color:#2E7D32;background:#2E7D32 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/16px no-repeat}
+body.dw-slct #content{padding-bottom:86px}
+body.has-bnav.dw-slct #content{padding-bottom:calc(var(--bnav-h,64px) + 86px)}
+body.dw-slct #fab,body.dw-slct #fabSheet{display:none!important}
+#dwSlBar{position:fixed;left:0;right:0;bottom:0;z-index:95;display:flex;align-items:center;gap:8px;padding:9px max(12px,calc((100vw - 1100px) / 2)) calc(9px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 20px -8px rgba(var(--r0B1830,11,24,48),.35)}
+body.has-bnav #dwSlBar{bottom:var(--bnav-h,64px);padding-bottom:9px}
+#dwSlBar .sl-x{width:44px;height:44px;flex:none;border:none;border-radius:12px;background:var(--surface-2);color:var(--text);font-size:17px;cursor:pointer}
+#dwSlBar .sl-n{flex:1;min-width:0;line-height:1.25}
+#dwSlBar .sl-n b{display:block;font-size:14.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dwSlBar .sl-n span{display:block;font-size:11.5px;color:var(--muted)}
+#dwSlBar .btn{min-height:44px;padding:0 14px;white-space:nowrap;flex:none}
+#dwSlBar .sl-del{background:#C62828;color:#fff;border-color:transparent}
+#dwSlBar .sl-del.no{background:var(--surface-2);color:var(--muted)}
+body.has-bnav.dw-slct #undoBar{bottom:calc(var(--bnav-h,64px) + 76px)}
 .dw-filt input,.dw-filt select{font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);min-height:40px;width:100%;box-sizing:border-box}
-@media (max-width:640px){.dw-filt{grid-template-columns:1fr 1fr}.dw-filt input{grid-column:1/-1}}
+@media (max-width:640px){.dw-filt,.dw-filt.sl{grid-template-columns:1fr 1fr}.dw-filt input{grid-column:1/-1}}
 .dw-grp{margin-bottom:14px}
 .dw-grp-h{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:4px 2px 8px}
 .dw-grp-h span{background:var(--surface-2);border-radius:999px;padding:1px 8px;margin-left:4px}

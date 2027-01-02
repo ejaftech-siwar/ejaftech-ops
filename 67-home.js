@@ -91,6 +91,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:389, L:[
+    {ic:"\u2611\uFE0F", t:"Several drawings at once", d:"Tap Select above the drawings, or hold a card for a moment, then tap every drawing that has to go. All takes what the search and the filters show. One Delete moves them to the Recycle Bin, and one Undo brings all of them back.", tab:"Drawings", at:"Select"}]},
   {v:388, L:[
     {ic:"\u{1F4C4}", t:"A PDF plan looks like the PDF", d:"Its colours, the width of its lines, filled and see-through areas and large lettering come in as they were plotted, on the screen and on what you print or export. A plan that is in a drawing already gets this look when its page is imported again; what you drew stays.", tab:"Drawings", at:"A drawing, \u22EF, Add a plan"},
     {ic:"\u{1F5C2}\uFE0F", t:"Choose pages by their pictures", d:"A file of many sheets shows each one with its name. Tap those you want: each becomes a drawing of its own with its own scale, or all of them the floors of one building.", tab:"Drawings", at:"A drawing, \u22EF, Add a plan"},

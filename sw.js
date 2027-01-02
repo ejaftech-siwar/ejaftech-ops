@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v388';
+const CACHE = 'ejaftech-v389';
+// v389: several drawings ticked and moved to the Recycle Bin together, with one Undo (27, 69, 01, 165)
 // v388: a page of a PDF looks as it was plotted, its scale is measured on the page, and each chosen page is a drawing of its own (166; 162, 164, 35, 39, 29, 80)
 // v387: the window "Import PDF" rolls, and its buttons stay in sight (app.css)
 // v386: Back (the swipe from the edge) closes what lies on top, then goes a page back, and leaves the app last of all (165; 01, 02, 28, 32, 62, 67, 69, 158)
@@ -170,7 +171,7 @@ const FILES = /*files*/{
   "report.html":["06332f92829687c1bf5e35509453a1c5",1341],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["42c6fa2c969e74ba5ef3804d276a0749",356461],
+  "app.css":["cabf28546ccf8f9f3f16926a95cf112f",359095],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -178,7 +179,7 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["ce14673956ecae0dd814c0f4ed257c28",364466],
+  "min/01-core.js":["95d66f5f3a216981b231df6d9e63445b",364673],
   "min/02-report-engine.js":["628cb6d7e6a19d435813abd951049d35",139617],
   "min/03-dashboard-logs.js":["89f116d1d517a3a00a2b5fab208610d5",228869],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],
@@ -189,7 +190,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["865a5c4d377094753b5e6991162ca40d",65914],
   "min/10-integrations.js":["adfb1f61225f870248be31c1278b9404",61252],
   "min/11-settings.js":["cb5fa7cf770c7736ef437f90b1fae818",74033],
-  "min/12-exports.js":["b2d2b7aaedd8177a0045389c778f0d1a",187755],
+  "min/12-exports.js":["d6e0d3927cfe374115336ac3337f6cc6",187755],
   "min/13-fieldops.js":["7bb2ff8a629671db2daaaacb0decad23",53030],
   "min/14-finance.js":["72cb0389956bb916454275bd3b58e5e8",107615],
   "min/15-invoicing.js":["625e63449f51e30f5a3a65d6f6ed98a2",39013],
@@ -204,12 +205,12 @@ const FILES = /*files*/{
   "min/24-board.js":["701579cdc3facce176d80e501dec0fcf",17719],
   "min/25-screen-reports.js":["053a7b54655423326417575bbea7da2a",37807],
   "min/26-evaluations.js":["85a0a2cfa63cb8925666b262161b24f0",74615],
-  "min/27-drawings.js":["d98ba1cb2c0866560b23bed525837e18",97308],
+  "min/27-drawings.js":["bdf65ee6b876feaaa334a82d40823589",104891],
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["bb53ac0082dab58b7166cc2c69ad44b2",78041],
-  "min/165-back.js":["ef1e21fb8fc80c4d2982c74fbb9a96aa",16370],
+  "min/67-home.js":["87584c9263cc67a1aa4af67ec5895753",78354],
+  "min/165-back.js":["1adc0bb7c5709f952bf36d354974ce2e",16404],
   "min/28-dwg-editor.js":["2c25d3d4e9903617d5e6c8387d7602ef",131654],
   "min/29-dwg-export.js":["6beb3318d3d859e5c0d39551f6a5e694",83244],
   "min/30-dwg-arch.js":["1883bcb9cb7cd519bd337d2538f14b50",43784],
@@ -257,7 +258,7 @@ const FILES = /*files*/{
   "min/81-dwg-cad-devices.js":["a3d549245d76e7548f3c213444e3d177",51816],
   "min/83-dwg-cad-floors.js":["dfbec750d5d7a92fe5d52bf8a625b04a",32088],
   "min/68-dwg-templates.js":["3963e17bcd6b4970ac0bf2224fc9543d",76136],
-  "min/69-dwg-building.js":["249f753cf5887aab24b1691aac2d8244",61116],
+  "min/69-dwg-building.js":["786bb2048c8d8ec9a3203b3d2dae1f88",61144],
   "min/70-dwg-stack.js":["9785be6b9107a203a36a5cfb6bd90f1f",61577],
   "min/71-dwg-stack-out.js":["25c6a9fbf3862df7f2ab2df8ea76de81",47349],
   "min/84-dwg-outlets.js":["f1bd087bb761ad7048cb123c5acfe5fb",48698],

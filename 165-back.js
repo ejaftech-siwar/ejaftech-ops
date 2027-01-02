@@ -46,6 +46,7 @@ const GB_WIN = [
   {s:".phv", back:() => phClose()},                                                        // a photo
   {s:"#moreSheet", on:_gbOpen, back:() => toggleMoreSheet(false)},
   {s:"#fabSheet", on:() => document.body.classList.contains("fab-open"), back:() => document.body.classList.remove("fab-open")},
+  {s:"#dwSlBar", back:() => dwSlEnd()},                                                    // v389: drawings are being ticked
   {s:"#alertsPanel", on:_gbOpen, back:_gbOff},
   {s:"#dtlOv", on:_gbOpen, back:_gbOff},                                                   // the history of a device
   {s:"#scanOv", on:_gbOpen, back:() => closeScanner()},

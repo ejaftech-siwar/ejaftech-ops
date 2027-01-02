@@ -19,6 +19,31 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v389 — 2027-01-02
+Built on v388. No new rule, no new APK, no new file of the app.
+
+### Why
+Drawings could be deleted one at a time only: the menu of a card, Delete, a question, and the same again for the next one. Since v388 one PDF can become many drawings, so there are more of them to clear away.
+
+### Several drawings at once (27, 69, 01, 165)
+- **Into it** by the button "Select" beside the filters, by holding a card for half a second, or by "Select several" in the menu of a card. Only who may edit drawings has it.
+- **While it is on**, a tap anywhere on a card ticks it or takes the tick away, and nothing opens. A bar at the foot says how many are ticked and holds "All" and "Delete".
+- **"All"** takes the cards that the search and the filters show, and gives them back at a second press. What was ticked before stays when the search changes, and the bar says how many of them are not shown now.
+- **A building is one card** and stands for all its floors. The bar counts the drawings behind the cards, and the question says "the building with all 6 floors".
+- **One question** names what goes (nine by name, then how many more), the devices on them, and which are no drafts. All of them move to the Recycle Bin, where they stay for 30 days as before.
+- **One Undo** brings all of them back and takes their copies out of the bin. It stays for ten seconds after several drawings, instead of five.
+- One that could not be moved stays, stays ticked, and is named. One that is too large for the bin is not deleted for good in passing: it stays, and the question says so.
+- **Back** ends the ticking first. Leaving the page ends it too.
+
+### Checks
+- `tests/checks-v389.cjs`, 10 checks. `tests/browser-test.mjs`: the whole way with a finger at 402 px, with the search, Back, the long press, the question, Delete and Undo.
+- `tests/tools/back-tour.js` and `pictures.js`: the ticked drawings.
+
+### Known limits
+- Not tried on a real phone or tablet yet.
+- Deleting is the one thing that can be done with several drawings at once.
+- Drawings are restored after the Undo has gone from the Recycle Bin, one by one, as before.
+
 ## v388 — 2027-01-02
 Built on v387. No new rule, no new APK. One new file of the app: `166-dwg-pdfpages.js`.
 

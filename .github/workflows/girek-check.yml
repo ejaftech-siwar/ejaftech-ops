@@ -73,7 +73,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Take the pictures and look for what is wider than the phone, or out of reach
         run: |
-          mkdir -p "$RUNNER_TEMP/screens"; export OUT="$RUNNER_TEMP/screens" SHOW="^pdf-"; f=0
+          mkdir -p "$RUNNER_TEMP/screens"; export OUT="$RUNNER_TEMP/screens" SHOW="^(pdf-|drawings-)"; f=0
           for p in plan 3d me; do DPR=$([ $p = 3d ] && echo 1 || echo 2) node tests/tools/run-in-app.cjs tests/tools/pictures.js $p > "$RUNNER_TEMP/$p.txt" 2>&1 & done; wait
           for p in plan 3d me; do echo "== $p"; cat "$RUNNER_TEMP/$p.txt"; node -e 'const L=require("fs").readFileSync(process.argv[1],"utf8").split("\n").find(l=>l.startsWith("{\"shots\""));if(!L)process.exit(1);const o=JSON.parse(L);if(o.wide.length||o.far.length||o.errs.length)process.exit(1)' "$RUNNER_TEMP/$p.txt" || f=1; done
           exit $f

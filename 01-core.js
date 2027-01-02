@@ -5370,13 +5370,13 @@ function hideUndoBar(){
   const bar = document.getElementById("undoBar");
   if(bar) bar.classList.remove("show","run");
 }
-function showUndoBar(msg){
+function showUndoBar(msg, ms){      // ms: how long it stays (v389: longer after several at once)
   const bar = _undoBarEl();
   bar.innerHTML = `<span class="ub-msg">${escapeHtml(msg)}</span><button type="button" class="ub-btn" onclick="undoLastDelete()">Undo</button>`;
   bar.classList.remove("show","run"); void bar.offsetWidth; bar.classList.add("show","run");
   const t = document.getElementById("toast"); if(t) t.classList.remove("show");
-  clearTimeout(_undoTimer);
-  _undoTimer = setTimeout(hideUndoBar, UNDO_MS);
+  clearTimeout(_undoTimer); if(bar.style && bar.style.setProperty) bar.style.setProperty("--ub-ms", (ms || UNDO_MS) + "ms");
+  _undoTimer = setTimeout(hideUndoBar, ms || UNDO_MS);
 }
 // onUndo (v288, optional): runs after the record is back — for a record that
 // takes a companion with it (an evaluation and its self-assessment).
@@ -5406,7 +5406,7 @@ window.undoLastDelete = async function(){
     const how = await _ackWrite(setDoc(doc(db,u.col,u.id), data));
     window._lastWriteLocalOnly = (how === "local");
     if(u.trashId){ try{ await _ackWrite(deleteDoc(doc(db,"trash",u.trashId))); }catch(e){ /* the bin copy stays — harmless */ } }
-    if(u.onUndo){ try{ await u.onUndo(); }catch(e){ console.warn("undo follow-up:", e); } }
+    if(u.onUndo){ try{ const more = await u.onUndo(); if(typeof more === "string") note += more; }catch(e){ console.warn("undo follow-up:", e); } }
     saveToast("\u21BA Restored"+note+" \u2713");
   }catch(e){
     toast("\u26a0 Could not undo: "+((e&&e.message)||e)+" \u2014 an admin can restore it from the Recycle Bin");
@@ -5419,7 +5419,7 @@ Object.assign(window,{deleteWithUndo, hideUndoBar});
 function _binTooBig(data){
   try{ return new TextEncoder().encode(JSON.stringify(data)).length > 1040000; }catch(e){ return false; }
 }
-async function fbDelete(col,id){
+async function fbDelete(col,id,out){      // v389: out.tid: its copy in the bin, for who deletes several at once
   let binId=null;
   try{
     const{db,doc,deleteDoc,getDoc,setDoc}=window.__fb;
@@ -5440,6 +5440,7 @@ async function fbDelete(col,id){
             deletedByName:(state.profile&&(state.profile.name||state.profile.email))||"",
           }));
           window._lastTrashId = binId = _tid;    // v284: lets "Undo" remove this bin copy
+          if(out) out.tid = _tid;
         }
       }catch(e){
         console.error("trash copy failed",e); window._saveFailAt=Date.now(); window._lastTrashId=null;
@@ -6379,6 +6380,7 @@ function renderTab(){
   // Navigation lands at the top; without this the document keeps the offset of
   // the view you just left and the new form opens half-way down.
   if(_isNav){ try{ const se=document.scrollingElement||document.documentElement; if(se) se.scrollTop=0; }catch(e){} }
+  try{ if(typeof dwSlSee==="function") dwSlSee(); }catch(e){ console.warn("select:", e); }   // v389: what is ticked among the drawings (27)
   try{ if(typeof gbPlace==="function") gbPlace(); }catch(e){ console.warn("back:", e); }   // v386: the page Back returns to (165)
 }
 
