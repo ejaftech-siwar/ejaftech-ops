@@ -4,8 +4,8 @@
 // kinds a page is:
 //
 //   real lines   printed from AutoCAD, Revit and the like: the lines, arcs, texts
-//                and layers come in as objects (162), as from a DWG. Walls (78),
-//                devices (81) and the CAD tools (36) then work on them
+//                and layers come in as objects (162), as from a DWG. The walls (78)
+//                and the CAD tools (36) then work on them
 //   a scan       only a picture. Its walls, doors and windows are looked for in
 //                the picture (163) and checked over it; the rest stays a picture
 //
@@ -23,8 +23,8 @@ function dwPdHost(did){
 // What a person added with the CAD tools to the plan that lies there now: {ents, m: the plan they stand in}. It is theirs, not the plan's, and stays.
 let _dwPdOwnC = null;
 function dwPdOwn(did){
-  const E = _dwE && _dwE.id === did ? _dwE : null, C = E && E.bg && E.bg.cad; if(!C) return null; const c = E.d.cad, k = (c && c.k) || ""; if(_dwPdOwnC && _dwPdOwnC.base === C.base && _dwPdOwnC.k === k) return _dwPdOwnC;
-  const m = dwCadBake(C.base, c); return _dwPdOwnC = {base:C.base, k, m, ents:m.ents.filter(e => /^n[0-9a-z]{9,}(_\d+)?$/.test(String(e.id)))};      // the ids that dwCadNewId gives (35)
+  const E = _dwE && _dwE.id === did ? _dwE : null, I = window._dwImp, d = E ? E.d : (state.drawings || []).find(x => x.id === did), base = E && E.bg && E.bg.cad ? E.bg.cad.base : I && I.did === did ? I.base : null; if(!base || !d) return null;
+  const c = d.cad, k = (c && c.k) || ""; if(_dwPdOwnC && _dwPdOwnC.base === base && _dwPdOwnC.k === k) return _dwPdOwnC; const m = dwCadBake(base, c); return _dwPdOwnC = {base, k, m, ents:m.ents.filter(e => /^n[0-9a-z]{9,}(_\d+)?$/.test(String(e.id)))};      // the ids that dwCadNewId gives (35)
 }
 // A picture of w by h points that comes under what is drawn: over the picture of the same shape that lies there now, or round the middle of it, in the drawing's own units.
 function dwPdUnder(did, w, h){
@@ -42,6 +42,8 @@ function dwPdSame(H, R){
 }
 async function dwPdOpen(did, file, pdf){
   const I = window._dwImp = {did, name:file.name, file, pdf, n:pdf.numPages, no:1, pg:new Map(), many:null, N:null, own:"", texts:true, col:"color", res:3072, str:true, how:""};
+  // objects added by hand to the plan that lies there now: read them too when the drawing is not open
+  const E = _dwE && _dwE.id === did ? _dwE : null, d = E ? E.d : (state.drawings || []).find(x => x.id === did); if(d && d.cad && (d.cad.add || []).length && d.bg && d.bg.fid && !(E && E.bg)) try{ const b = await dwBgLoad(d); I.base = b && b.cad ? b.cad.base : null; if(!I.base) I.lost = d.cad.add.length; }catch(e){ I.lost = d.cad.add.length; } if(window._dwImp !== I) return I;
   await dwPdGo(1); return I;
 }
 // One page is read: its lines and texts, its kind, its scale and a small picture of it.
@@ -109,7 +111,7 @@ function dwPdDraw(){
   const can = P.k === "lines" || P.k === "both", ways = can ? [pic("lines", "Lines that can be edited", "Walls, doors, texts and symbols, each an object"), pic("pic", "A picture under the drawing", "Nothing in it can be changed")] : [pic("walls", "The picture, and its walls read from it", "You check the walls, doors and windows before they are kept"), pic("trace", "Rough lines traced from the picture", "Lines and arcs as objects that can be moved and erased. No texts, and faint lines are missing"), pic("pic", "The picture only", "To draw over it")];
   const many = I.n > 1 && can, pages = I.n > 1 ? `<label class="dw-lbl" for="dwPdPage">Page</label><select id="dwPdPage" onchange="dwPdSet('no',this.value)">${Array.from({length:I.n}, (_, i) => { const q = I.pg.get(i + 1); return `<option value="${i + 1}" ${i + 1 === I.no ? "selected" : ""}>Page ${i + 1}${q ? " \u2014 " + ({lines:"lines", both:"lines and a picture", scan:"a scan", none:"empty"}[q.k]) : ""}</option>`; }).join("")}</select>` : "";
   const lays = lines && P.R ? pdlLayers(P.R, N || 100) : [], off = P.off || (P.off = new Set(lays.filter(l => !l.on).map(l => l.n)));
-  const miss = lines ? dwPdMiss(P) : "", up = H.has ? `<div class="dw-note pd-keep">${same ? "What is drawn already stays as it is. The page goes exactly where the plan lies now." : `What is drawn already stays as it is. The plan goes under it, in the middle${H.upm && N ? ", at the scale of the drawing" : ""}. You can move it into its place afterwards.`}${H.own && (lines || I.how === "trace") ? ` ${_dwPdPl(H.own, "object")} that you added to the plan with the CAD tools stay${H.own === 1 ? "s" : ""} too. Changes to the old plan's own lines go with it.` : ""}</div>${H.own && !lines && I.how !== "trace" ? `<div class="dw-warn">${_dwPdPl(H.own, "object")} that you added to the plan with the CAD tools cannot lie on a picture, and go${H.own === 1 ? "es" : ""} with the old plan. To keep ${H.own === 1 ? "it" : "them"}, choose the lines.</div>` : ""}` : "";
+  const miss = lines ? dwPdMiss(P) : "", up = H.has ? `<div class="dw-note pd-keep">${same ? "What is drawn already stays as it is. The page goes exactly where the plan lies now." : `What is drawn already stays as it is. The plan goes under it, in the middle${H.upm && N ? ", at the scale of the drawing" : ""}. You can move it into its place afterwards.`}${H.own && (lines || I.how === "trace") ? ` ${_dwPdPl(H.own, "object")} that you added to the plan with the CAD tools stay${H.own === 1 ? "s" : ""} too. Changes to the old plan's own lines go with it.` : ""}</div>${I.lost ? `<div class="dw-warn">What you added to the old plan with the CAD tools (${_dwPdPl(I.lost, "object")}) could not be loaded now, and would go with that plan. Open the drawing first and import from there.</div>` : ""}${H.own && !lines && I.how !== "trace" ? `<div class="dw-warn">${_dwPdPl(H.own, "object")} that you added to the plan with the CAD tools cannot lie on a picture, and go${H.own === 1 ? "es" : ""} with the old plan. To keep ${H.own === 1 ? "it" : "them"}, choose the lines.</div>` : ""}` : "";
   uiPatch(el, `${dwSheetHead("Import PDF", I.name)}
   <div class="dw-body">
     ${pages}
@@ -188,7 +190,7 @@ async function dwPdFloors(I, N){
   const Nof = P => { const q = P.no === I.no ? null : P.S.find(z => z.by === "dims") || P.S.find(z => z.by === "text" && z.key); return q ? q.N : N || 100; }, M = [], F = []; let x = 0;
   ok.forEach(P => { const k = Nof(P); M.push({R:P.R, k, x, y:0, N:k}); F.push([x, 0, x + P.w * k, P.h * k]); x += P.w * k * 1.25 + 5000; });
   dwBusyMsg("Putting the pages side by side\u2026"); await new Promise(r => setTimeout(r, 20)); const m = pdlModel(M, {texts:true}); m.layers.forEach(l => { l.on = true; }); const blob = new Blob([pdlDxf(m, F)], {type:"application/dxf"}); window._dwImp = null; if(was) toast(`${_dwPdPl(was, "page")} without real lines left out`, 5000);
-  return dwBigOpen(I.did, {file:blob}, {name:I.name, fromPdf:1});
+  return dwBigOpen(I.did, {file:blob}, {name:I.name, fromPdf:ok.length});
 }
 // A page as a picture, w points wide.
 async function dwPdCanvas(I, no, w){
@@ -289,7 +291,7 @@ window.dwPdFitGo = async function(){
 };
 const _dwPdAt = M => (x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
 // The place of the page after a move; turned, it is no longer the page as it was printed.
-function _dwPdMoved(bg, M){ if(!bg.pdf) return; if(Math.abs(M[1]) > 1e-9){ delete bg.pdf; return; } const p = _dwPdAt(M)(bg.pdf.x, bg.pdf.y); bg.pdf = Object.assign({}, bg.pdf, {k:bg.pdf.k * M[0], x:p[0], y:p[1]}); }
+function _dwPdMoved(bg, M){ if(!bg.pdf || !bg.pdf.k) return; if(Math.abs(M[1]) > 1e-9){ delete bg.pdf; return; } const p = _dwPdAt(M)(bg.pdf.x, bg.pdf.y); bg.pdf = Object.assign({}, bg.pdf, {k:bg.pdf.k * M[0], x:p[0], y:p[1]}); }
 async function _dwPdMoveLines(E, M){
   const z = Math.hypot(M[0], M[1]), base = E.bg.cad.base, m = dwCadBake(base, E.d.cad), P = _dwPdAt(M), e = base.ext, C = [P(e.minX, e.minY), P(e.maxX, e.minY), P(e.maxX, e.maxY), P(e.minX, e.maxY)], ext = {minX:Math.min(...C.map(p => p[0])), minY:Math.min(...C.map(p => p[1])), maxX:Math.max(...C.map(p => p[0])), maxY:Math.max(...C.map(p => p[1]))}; let left = 0;
   m.ents = m.ents.map(q => { const n = dwCadXform(q, M); if(!n) left++; return n || q; }); if(z !== 1) Object.keys(m.ltypes).forEach(k => { const l = m.ltypes[k]; if(l && l.p) m.ltypes[k] = Object.assign({}, l, {p:l.p.map(v => v * z)}); });

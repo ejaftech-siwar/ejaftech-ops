@@ -620,7 +620,7 @@ function dwShPanel(){
     <label class="dw-chk"><input type="checkbox" ${B.texts ? "checked" : ""} onchange="_dwBigSet('texts',this.checked)"> Keep texts (room names, labels)</label>
     <label class="dw-chk"><input type="checkbox" ${B.hatch ? "checked" : ""} onchange="_dwBigSet('hatch',this.checked)"> Keep hatches (editable objects only)</label>
     <label class="dw-lbl">Colours</label>
-    <select onchange="_dwBigSet('col',this.value)"><option value="color" ${B.col === "color" ? "selected" : ""}>AutoCAD colours, as in the file</option><option value="gray" ${B.col === "gray" ? "selected" : ""}>Grey, so devices stand out</option></select>
+    <select onchange="_dwBigSet('col',this.value)"><option value="color" ${B.col === "color" ? "selected" : ""}>${B.x && B.x.fromPdf ? "Colours as in the PDF" : "AutoCAD colours, as in the file"}</option><option value="gray" ${B.col === "gray" ? "selected" : ""}>Grey, so devices stand out</option></select>
     </details>
   </div>
   <div class="bg-verdict" id="bgVerdict" aria-live="polite"></div>
@@ -813,7 +813,7 @@ window.dwShImport = async function(){
       if(!r || r.none){ made.push({f, none:1}); continue; }
       const t = document.getElementById("bgMsg"); if(t) t.textContent = `${B.stage}: saving ${_dwMB(r.data.length)} MB\u2026`;
       const file = await dwFilePut(r.data, {did:B.did, kind:"bg", enc:r.enc}); put.push(file); if(_dwBig !== B) throw Object.assign(new Error("cancel"), {dw:"cancel"});
-      const bg = {kind:"dxf", fid:file.fid, parts:file.parts, enc:file.enc, bytes:file.bytes, name:B.name, ext:r.ext, layers:r.L.map(l => ({n:l[0], c:l[1]})), units:B.unit, ver:r.hdr.ver || "", at:dwNow(), by:dwMe(), nw:1};
+      const bg = {kind:"dxf", fid:file.fid, parts:file.parts, enc:file.enc, bytes:file.bytes, name:B.name, ext:r.ext, layers:r.L.map(l => ({n:l[0], c:l[1]})), units:B.unit, ver:r.hdr.ver || "", at:dwNow(), by:dwMe(), nw:1}; if(B.x && B.x.fromPdf) bg.pdf = {n:B.x.fromPdf};
       if(r.mode === "cad"){ bg.cad = 2; bg.n = r.n; } const ms = dwMissOf(B.sc); if(ms.length) bg.miss = _dwShMiss(ms);
       made.push({f, bg, org:r.o, mode:r.mode, nv:r.nv, n:r.n}); r.data = "";
     }
@@ -862,9 +862,9 @@ function _dwShDone(R, made, how){
   window._dwShR = R; if(typeof render === "function") render(); if(_dwE && typeof dwBldEdBar === "function") dwBldEdBar();
   dwSheet(`${dwSheetHead("The building is made", R.nm)}<div class="dw-body"><p class="dw-p">${F.length} floor${F.length === 1 ? "" : "s"}${O ? " and the outside area" : ""}, each a drawing of its own${F.length > 1 ? ", one over the other" : ""}.</p>${F.slice().reverse().map(row).join("")}${O ? row(O) : ""}
     ${no.length ? `<div class="dw-warn">${no.map(m => escapeHtml(m.f.nm)).join(", ")}: nothing to draw in the chosen layers, so no drawing was made.</div>` : ""}
-    ${(() => { const q = R.docs.filter(d => { const m = made.find(z => z.bg && z.bg.fid === d.bg.fid); return m && m.mode !== "cad"; }); return q.length ? `<div class="dw-warn">${q.map(d => escapeHtml(d.lvl)).join(", ")}${how === "auto" ? ": too much for a phone to edit, so it came in as outlines." : ": outlines, as you chose."} ${q.length === 1 ? "Its" : "Their"} cameras and readers show, but cannot become Gir\u00EAk's devices. For that, import again and keep fewer layers, or choose Objects you can edit.</div>` : ""; })()}
+    ${(() => { const q = R.docs.filter(d => { const m = made.find(z => z.bg && z.bg.fid === d.bg.fid); return m && m.mode !== "cad"; }); return q.length ? `<div class="dw-warn">${q.map(d => escapeHtml(d.lvl)).join(", ")}${how === "auto" ? ": too much for a phone to edit, so it came in as outlines." : ": outlines, as you chose."} ${q[0].bg.pdf ? "Their lines cannot be edited" : `${q.length === 1 ? "Its" : "Their"} cameras and readers show, but cannot become Gir\u00EAk's devices`}. For that, import again and keep fewer layers, or choose Objects you can edit.</div>` : ""; })()}
     ${(() => { const q = F.filter(d => d.bld.sit === "ask"); return q.length ? `<div class="dw-warn">${q.map(d => escapeHtml(d.lvl)).join(", ")}: Gir\u00EAk is not sure ${q.length === 1 ? "it stands" : "they stand"} over the floor below. Check ${q.length === 1 ? "its place" : "their places"} in the list of floors, before the walls.</div>` : ""; })()}
-    <div class="dw-note">Two steps are left on each floor: its walls, stairs and lifts, then its cameras and access devices. Nothing of them is in 3D before that. Gir\u00EAk leads you from floor to floor, and you check each before it is kept.</div></div>
+    <div class="dw-note">${F.some(d => d.bg && d.bg.pdf) ? "One step is left on each floor: its walls, stairs and lifts. None of them is in 3D before that." : "Two steps are left on each floor: its walls, stairs and lifts, then its cameras and access devices. Nothing of them is in 3D before that."} Gir\u00EAk leads you from floor to floor, and you check each before it is kept.</div></div>
     <div class="dw-ft"><button class="btn btn-secondary" onclick="dwShGoTo(false)">See the building</button><button class="btn btn-primary" onclick="dwShGoTo(true)">Start with ${escapeHtml((R.docs.find(d => d.id === R.first) || {}).lvl || "the first floor")}</button></div>`, {sticky:true});
 }
 window.dwShGoTo = async function(go){

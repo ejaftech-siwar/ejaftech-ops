@@ -49,7 +49,8 @@ function _sknRead(px, w, h, o){
   var RH = new Int32Array(64); for(y = 2; y < h; y += 3){ k = 0; for(x = 0; x < w; x++){ if(B[y * w + x]) k++; else { if(k && k < 64) RH[k]++; k = 0; } } } for(x = 2; x < w; x += 3){ k = 0; for(y = 0; y < h; y++){ if(B[y * w + x]) k++; else { if(k && k < 64) RH[k]++; k = 0; } } }
   var pen = 2, pm = 0; for(k = 1; k < 40; k++){ var s1 = RH[k] + 0.6 * (RH[k - 1] || 0) + 0.6 * (RH[k + 1] || 0); if(s1 > pm){ pm = s1; pen = k; } }
   var P1c = pieces(B), small = o.mm > 0 ? 4.6 * o.mm : 0.0095 * Math.max(w, h);
-  P1c.C.forEach(function(c){ var W = c.x1 - c.x0 + 1, H = c.y1 - c.y0 + 1, L = Math.max(W, H); if(c.n < 2.5 * pen || L < 2.2 * pen + 2){ P1c.wipe(c, B); return; } if(o.letters) return; if(L < small || (L < 1.9 * small && Math.min(W, H) < 1.6 * pen + 2)) P1c.wipe(c, B); });
+  // a small black square that stands alone is a column, and stays
+  P1c.C.forEach(function(c){ var W = c.x1 - c.x0 + 1, H = c.y1 - c.y0 + 1, L = Math.max(W, H); if(c.n < 2.5 * pen || L < 2.2 * pen + 2){ P1c.wipe(c, B); return; } if(o.letters || (Math.min(W, H) > Math.max(3.5 * pen, 0.3 * small) && c.n > 0.8 * W * H)) return; if(L < small || (L < 1.9 * small && Math.min(W, H) < 1.6 * pen + 2)) P1c.wipe(c, B); });
 
   // ── what is much thicker than the pen ──
   // A bold line of a plan is up to 0.7 mm thick, a wall drawn black from about 1 mm on (10 cm at 1:100).
@@ -205,7 +206,8 @@ function _sknRead(px, w, h, o){
   var VS = VL.filter(function(q){ return q.k; }), HS = HL.filter(function(q){ return q.k; }); reach(H1, V1.concat(VS)); reach(V1, H1.concat(HS));
   // a short piece that hangs on a line by one end: what is left of a letter that touches it
   if(!o.letters){ var spur = function(A, C, CS){ var g = 1.9 * pen + 2.5; return A.filter(function(q){ if(q.b - q.a > 0.9 * small) return true; var tied = function(s){ return C.concat(CS).some(function(l){ return Math.abs(l.c - s) < g && q.c > l.a - g && q.c < l.b + g; }) || A.some(function(l){ return l !== q && Math.abs(l.c - q.c) < 1 && (Math.abs(l.a - s) < g || Math.abs(l.b - s) < g); }); }; return tied(q.a) && tied(q.b); }); }, H2 = spur(H1, V1, VS), V2 = spur(V1, H1, HS); H1 = H2; V1 = V2; }
-  var back = function(x, y){ return [x * cs - y * sn, x * sn + y * cs]; }, out = []; H1.forEach(function(q){ if(q.b - q.a >= min) out.push([...back(q.a, q.c), ...back(q.b, q.c)]); }); V1.forEach(function(q){ if(q.b - q.a >= min) out.push([...back(q.c, q.a), ...back(q.c, q.b)]); }); rest.forEach(function(a){ if(Math.hypot(a[2] - a[0], a[3] - a[1]) >= min) out.push([...back(a[0], a[1]), ...back(a[2], a[3])]); });
+  var back = function(x, y){ return [x * cs - y * sn, x * sn + y * cs]; }, lo = o.letters ? min : 1.5 * pen + 2, out = [];      // what is short and still there runs from line to line: the side of an opening
+  H1.forEach(function(q){ if(q.b - q.a >= lo) out.push([...back(q.a, q.c), ...back(q.b, q.c)]); }); V1.forEach(function(q){ if(q.b - q.a >= lo) out.push([...back(q.c, q.a), ...back(q.c, q.b)]); }); rest.forEach(function(a){ if(Math.hypot(a[2] - a[0], a[3] - a[1]) >= min) out.push([...back(a[0], a[1]), ...back(a[2], a[3])]); });
   // corners that the scan has rounded off become corners again, steps of a point go
   function square(P){
     var V = [], i, go = true, turns = 0, lim = Math.max(5, 0.5 * (lumpW || thick)); for(i = 0; i < P.length; i += 2) V.push([P[i], P[i + 1]]);
@@ -222,7 +224,7 @@ function _sknRead(px, w, h, o){
   }
   SV = SV.map(square);
   // a black piece that is all but a rectangle is a column, or a piece of wall
-  SV = SV.map(function(P){ var b = [Infinity, Infinity, -Infinity, -Infinity], A = 0; for(var i = 0, j = P.length - 2; i < P.length; j = i, i += 2){ b[0] = Math.min(b[0], P[i]); b[2] = Math.max(b[2], P[i]); b[1] = Math.min(b[1], P[i + 1]); b[3] = Math.max(b[3], P[i + 1]); A += P[j] * P[i + 1] - P[i] * P[j + 1]; } A = Math.abs(A) / 2; return P.length !== 8 && A > 0.9 * (b[2] - b[0]) * (b[3] - b[1]) ? [b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3]] : P; });
+  SV = SV.map(function(P){ var b = [Infinity, Infinity, -Infinity, -Infinity], A = 0; for(var i = 0, j = P.length - 2; i < P.length; j = i, i += 2){ b[0] = Math.min(b[0], P[i]); b[2] = Math.max(b[2], P[i]); b[1] = Math.min(b[1], P[i + 1]); b[3] = Math.max(b[3], P[i + 1]); A += P[j] * P[i + 1] - P[i] * P[j + 1]; } A = Math.abs(A) / 2; if(!(A > (P.length === 8 ? 0.84 : 0.9) * (b[2] - b[0]) * (b[3] - b[1]))) return P; if(P.length === 8){ var xs = [P[0], P[2], P[4], P[6]].sort(function(a, b){ return a - b; }), ys = [P[1], P[3], P[5], P[7]].sort(function(a, b){ return a - b; }); b = [(xs[0] + xs[1]) / 2, (ys[0] + ys[1]) / 2, (xs[2] + xs[3]) / 2, (ys[2] + ys[3]) / 2]; } return [b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3]]; });
   var col = []; lump.forEach(function(q){ var b = [Infinity, Infinity, -Infinity, -Infinity]; for(var i = 0; i < q.v.length; i += 2){ var x = q.v[i] + 0.5, y = q.v[i + 1] + 0.5, X = x * cs + y * sn, Y = -x * sn + y * cs; if(X < b[0]) b[0] = X; if(X > b[2]) b[2] = X; if(Y < b[1]) b[1] = Y; if(Y > b[3]) b[3] = Y; } b[0] -= q.r; b[1] -= q.r; b[2] += q.r; b[3] += q.r; var W = b[2] - b[0], H = b[3] - b[1], mx = (b[0] + b[2]) / 2, my = (b[1] + b[3]) / 2;
     if(Math.max(W, H) > 5 * Math.min(W, H) || SV.some(function(P){ return P.length === 8 && mx > Math.min(P[0], P[4]) && mx < Math.max(P[0], P[4]) && my > Math.min(P[1], P[5]) && my < Math.max(P[1], P[5]); })) return; col.push([...back(b[0], b[1]), ...back(b[2], b[1]), ...back(b[2], b[3]), ...back(b[0], b[3])]); });
   sol = SV.map(function(P){ var v = []; for(var i = 0; i < P.length; i += 2) v.push(...back(P[i], P[i + 1])); return v; });

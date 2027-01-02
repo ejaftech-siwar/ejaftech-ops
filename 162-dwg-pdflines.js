@@ -3,8 +3,9 @@
 // A plan plotted to PDF keeps its lines: every wall, arc, hatch and text is
 // still in the file, only the objects they belonged to are gone. Until v384 a
 // page came in as a picture of itself. Here its lines are read and made into
-// the same objects that come out of a DWG (35), so that the walls (78), the
-// devices (81) and the CAD tools (36) work on it as they do on an AutoCAD plan.
+// the same objects that come out of a DWG (35), so that the walls (78) and the
+// CAD tools (36) work on it as they do on an AutoCAD plan. A PDF knows no blocks:
+// a symbol comes in as its lines.
 //
 //   pdlPage    what one page draws: strokes, fills, texts, pictures, layers
 //   _pdlTidy   broken lines, dashes, arcs, lettering and masks put together
@@ -496,6 +497,11 @@ function _pdlScale(R){
     // the line the number stands on, whole or broken by the number itself
     const P = C.filter(q => q.lo < 0.5 && q.hi > -0.5 && Math.abs(q.lo + q.hi) < 0.5 * q.l).map(q => ({l:q.l, lo:q.lo, hi:q.hi, d:q.d, sd:q.sd, e:Math.abs(q.lo + q.hi) / q.l}));
     C.forEach(p => C.forEach(q => { if(p !== q && Math.abs(p.sd - q.sd) < 0.06 && p.hi < 0 && q.lo > 0 && p.hi > -w - t.h && q.lo < w + t.h) P.push({l:q.hi - p.lo, lo:p.lo, hi:q.hi, d:p.d, sd:p.sd, e:Math.abs(q.hi + p.lo) / (q.hi - p.lo)}); }));
+    // dimensions in a chain, drawn end to end, are one line by now: each reaches from tick to tick, or from extension line to extension
+    // line. An axis may cross in between, so the two ends are those with the number in the middle
+    C.forEach(q => { if(q.d > 1.6 * t.h + 0.6 || q.lo > 0 || q.hi < 0) return; const side = sg => { const lim = sg < 0 ? -q.lo : q.hi, K = new Set(), A = []; for(let a = 0; a <= Math.min(lim + c, 720); a += c){ if(A.filter(v => v < a - c).length > 7) break; const x = mx + ux * sg * a - uy * q.sd, y = my + uy * sg * a + ux * q.sd; for(let i = -1; i <= 1; i++) for(let j = -1; j <= 1; j++) (H.get((Math.floor(x / c) + i) + "|" + (Math.floor(y / c) + j)) || []).forEach(e => { if(K.has(e)) return; K.add(e);
+        const v = e.v, dx = v[2] - v[0], dy = v[3] - v[1], l = Math.hypot(dx, dy), al = (dx * ux + dy * uy) / l, pn = (-dx * uy + dy * ux) / l; if(!(l > 0.4) || Math.abs(pn) < 0.5) return; const n0 = -(v[0] - mx) * uy + (v[1] - my) * ux - q.sd, f = -n0 / (pn * l); if(f < -0.3 / l || f > 1 + 0.3 / l) return; const z = sg * ((v[0] - mx) * ux + (v[1] - my) * uy + al * l * f); if(z > 0.3 * w && z < lim + 0.3) A.push(z); }); } return A; }, A = side(-1), B = side(1);
+      const Z = []; A.forEach(a => B.forEach(b => { const l = a + b, e = Math.abs(b - a) / l; if(l > 1.5 && l < q.l - 0.5 && e < 0.06 && !Z.some(z => Math.abs(z.l - l) < 0.05)) Z.push({l, lo:-a, hi:b, d:q.d, sd:q.sd, e}); })); Z.sort((p, q) => p.e * p.l - q.e * q.l); P.push(...Z.slice(0, 2)); });
     P.sort((p, q) => (p.d + 6 * p.e * t.h) - (q.d + 6 * q.e * t.h)); P.slice(0, 2).forEach((p, z) => {
       // the line often stops short of what it measures, at its arrows: the extension lines that cross it there say how long it is
       const X = (lo, hi) => { const at = (s, sg) => { const x = mx + ux * s - uy * p.sd, y = my + uy * s + ux * p.sd, K = new Set(); for(let i = -1; i <= 1; i++) for(let j = -1; j <= 1; j++) (H.get((Math.floor(x / c) + i) + "|" + (Math.floor(y / c) + j)) || []).forEach(e => K.add(e)); let best = null; K.forEach(e => { const v = e.v, dx = v[2] - v[0], dy = v[3] - v[1], l = Math.hypot(dx, dy); if(!(l > 0.4) || Math.abs(dx * ux + dy * uy) / l > 0.02) return; const u0 = (v[0] - mx) * ux + (v[1] - my) * uy, d0 = -(v[0] - mx) * uy + (v[1] - my) * ux, d1 = -(v[2] - mx) * uy + (v[3] - my) * ux, g = (u0 - s) * sg; if(g < -0.25 || g > 4.5 || Math.min(d0, d1) > p.sd + 0.15 || Math.max(d0, d1) < p.sd - 0.15) return; if(best === null || g < best) best = g; }); return best; }, a = at(lo, -1), b = at(hi, 1); return a !== null && b !== null ? hi - lo + Math.max(0, a) + Math.max(0, b) : 0; };

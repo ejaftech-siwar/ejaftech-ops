@@ -694,8 +694,8 @@ function _dwWlFeed(bg, u, opt){
       }
       if(w && t === "P" && ent.w > 0 && ent.w / u >= 0.05){ for(let i = 0; i + 1 < n + (g.z ? 1 : 0); i++){ const j = (i + 1) % n; if(A && far(p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1])) continue; wide.push([p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1], ent.w / u]); } return; }
       if(k || w){ // a closed square, rectangle or circle of a column's size
-        const B = x1 - x0, H = y1 - y0;
-        if(Math.max(B, H) <= 2.2 && Math.min(B, H) >= (bg.scan ? 0.18 : 0.12)){ const kk = k || FK.has(g), c = _dwWlCol(p, n, g.z || (n > 3 && Math.hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.002), kk); if(c){ c.own = kk ? 1 : 0; cols.push(c); return; } }
+        const B = x1 - x0, H = y1 - y0;      // v385: in a scan a black block that stands alone is a column too
+        if(Math.max(B, H) <= 2.2 && Math.min(B, H) >= (bg.scan ? 0.18 : 0.12)){ const kk = k || FK.has(g), c = _dwWlCol(p, n, g.z || (n > 3 && Math.hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.002), kk); if(c){ c.own = kk || (bg.scan && g.f && Math.max(c.w, c.dp) <= 1.1 && Math.max(c.w, c.dp) <= 2.2 * Math.min(c.w, c.dp)) ? 1 : 0; cols.push(c); return; } }
       }
       if(n === 2){ put(p[0], p[1], p[2], p[3], (w ? 1 : 0) | base); return; }
       const z = !!g.z, R = _dwWlBends(p, n, z, tol), m = z ? n : n - 1;
@@ -778,8 +778,10 @@ function dwWlGuess(bg, u, quick, area){
   if(quick) return {rows, walls:W, cols:K, by:"name"};
   // v351: a layer that holds little but rectangles of one size, far from each other and on common lines, is the columns'
   const colLike = r => {
-    if(r.n.includes(DW_WL_SEP) || r.cnt < 6 || r.cnt > 3000 || DW_WL_RE.never.test(r.n)) return 0; if(r.ck != null) return r.ck; const L = [];
-    (P.get(r.n) || []).forEach(g => { if((g.f && !/^PDF solid /.test(r.n)) || g.w || !(g.p.length === 8 && g.z || g.p.length === 10)) return; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const p = g.p; for(let i = 0; i < p.length; i += 2){ x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } for(let i = 0; i < 8; i += 2) if(Math.min(p[i] - x0, x1 - p[i]) > 0.004 * u || Math.min(p[i + 1] - y0, y1 - p[i + 1]) > 0.004 * u) return; L.push([x0 / u, y0 / u, x1 / u, y1 / u, L.length]); });
+    const solid = /^PDF solid /.test(r.n); if(r.n.includes(DW_WL_SEP) || r.cnt < (solid ? 2 : 6) || r.cnt > 3000 || DW_WL_RE.never.test(r.n)) return 0; if(r.ck != null) return r.ck; const L = [];
+    (P.get(r.n) || []).forEach(g => { if((g.f && !solid) || g.w || !(g.p.length === 8 && g.z || g.p.length === 10)) return; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const p = g.p; for(let i = 0; i < p.length; i += 2){ x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } for(let i = 0; i < 8; i += 2) if(Math.min(p[i] - x0, x1 - p[i]) > 0.004 * u || Math.min(p[i + 1] - y0, y1 - p[i + 1]) > 0.004 * u) return; L.push([x0 / u, y0 / u, x1 / u, y1 / u, L.length]); });
+    // v385: in a PDF without layers what is filled black, square and of a column's size is a column, two of them are enough
+    if(solid){ const q = L.filter(b => { const w = b[2] - b[0], h = b[3] - b[1]; return Math.min(w, h) >= 0.18 && Math.max(w, h) <= 1.21 && Math.max(w, h) <= 1.7 * Math.min(w, h); }).length; if(q >= 2 && q >= 0.45 * r.cnt) return r.ck = q; }
     if(L.length < 6 || L.length < 0.45 * r.cnt) return r.ck = 0; const k = _dwWlFurn(L).col.size; return r.ck = k >= 6 && k > 0.6 * L.length ? k : 0;
   };
   let by = "name";

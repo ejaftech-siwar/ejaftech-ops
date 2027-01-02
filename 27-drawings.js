@@ -19,7 +19,8 @@
 //
 //  Coordinates are the drawing's own: a DXF keeps its AutoCAD coordinates
 //  and units, so what is exported back to DXF lands exactly on the original
-//  drawing. A PDF or picture is measured in its pixels until it is calibrated.
+//  drawing. The lines of a PDF come in at its scale (162, 164); a picture is
+//  measured in its pixels until it is calibrated.
 //
 //  Storage (free Spark plan): a drawing is one Firestore document (devices,
 //  cables, zones, revisions). Its background is compressed and split into
@@ -1947,10 +1948,11 @@ async function dwApplyBg(did, bg, extra){
   dwSymBack(rec); if(x.many) dwSymFor(rec, x.many);  // v350
   delete rec.cad;                                    // v299: edits belonged to the old background
   if(x.upm > 0 || !rec.cal) rec.upm = x.upm || 0;
+  if(x.upm > 0) delete rec.cal;                      // v385: as in the open editor
   rec.updatedAt = dwNow(); rec.updatedBy = dwMe();
   const how = await fbSave("drawings", rec);
   if(!how) throw new Error("the drawing could not be saved");
-  Object.assign(cur, rec);
+  Object.assign(cur, rec); ["cad", "cal"].forEach(k => { if(!(k in rec)) delete cur[k]; });
   if(old && old.fid && old.fid !== bg.fid && !dwFileInUse(old.fid, did)) dwFileDel(old.fid, old.parts);
   return true;
 }
@@ -2013,7 +2015,7 @@ function renderDrawings(){
     <select onchange="window._dwF.st=this.value;render()"><option value="">Any status</option>${Object.keys(DW_STATUS).map(s => `<option value="${s}" ${s === F.st ? "selected" : ""}>${DW_STATUS[s].lb}</option>`).join("")}</select>
   </div>` : ""}
   ${!all.length ? `<div class="card"><div class="empty empty2"><span class="e-ic">\u{1F4D0}</span><div class="e-t">No drawings yet</div>
-      <div class="e-m">${edit ? "Start from a ready-made plan (length and width only), an AutoCAD DXF, a PDF plan, a picture or a blank sheet." : "Drawings shared with you will appear here."}</div></div></div>`
+      <div class="e-m">${edit ? "Start from a ready-made plan (length and width only), an AutoCAD DWG or DXF, a PDF plan, a picture or a blank sheet." : "Drawings shared with you will appear here."}</div></div></div>`
     : !list.length ? `<div class="card"><div class="empty">No drawing matches these filters.</div></div>`
     : Object.keys(groups).map(g => `<div class="dw-grp"><div class="dw-grp-h">${typeof prjMark === "function" ? prjMark(g, 16) : ""}${escapeHtml(g)} <span>${groups[g].length}</span></div>
         <div class="dw-grid">${typeof dwBldCards === "function" ? dwBldCards(groups[g]) : groups[g].map(dwCardHTML).join("")}</div></div>`).join("")}`;
@@ -2022,7 +2024,7 @@ function dwCardHTML(d){
   const st = DW_STATUS[d.status || "draft"] || DW_STATUS.draft, sc = dwSystemsOf(d), pr = dwProgress(d);
   const sys = DW_SYS_ORDER.filter(s => sc[s]).map(s => `<span class="dw-chip" style="--c:${DW_SYS[s].c}"><i></i>${DW_SYS[s].lb} ${sc[s]}</span>`).join("");
   const where = [d.area, d.site].filter(Boolean).join(" · ");
-  const bgLb = d.bg && d.bg.kind ? ({dxf:"DXF", pdf:"PDF", img:"Picture"}[d.bg.kind] || "") : "";
+  const bgLb = d.bg && d.bg.pdf ? "PDF" : d.bg && d.bg.kind ? ({dxf:"DXF", pdf:"PDF", img:"Picture"}[d.bg.kind] || "") : "";
   const nw = (d.walls || []).filter(w => w.ty !== "sep").length, nr = (d.rooms || []).length;
   const bld = nw || nr ? `<span class="dw-chip" style="--c:#5F6E82"><i></i>Building${nr ? ` · ${nr} room${nr === 1 ? "" : "s"}` : ` · ${nw} wall${nw === 1 ? "" : "s"}`}</span>` : "";
   const pI = typeof prjIdent === "function" ? prjIdent(d.project) : null;                 // v341

@@ -4,7 +4,7 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v384';
+const CACHE = 'ejaftech-v385';
 // v384: the grid of a blank sheet is the drawing area of the printed sheet (28), the plan from photos says which wall of a room has no photo (158), doors of racks to choose, front and rear (42, 34, 59, 74)
 // v383: a tap on the next button or field right after typing is never lost (01), and the plan from photos is easier to fill in (158, 161)
 // v382: racks and modular data centres on any plan (154), the ceiling of each room and tiles lifted out (155), heights of rooms and buildings (156), a plan from labelled photos, a video and typed measures (157, 158, 161), the systems tried from the general view (159), a calm camera, sky and colours (160): all load with the drawing editor; a long press raises no menu of the browser (01, 02)

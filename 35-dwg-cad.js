@@ -1514,7 +1514,7 @@ function dwCadModeHint(){
   const E = _dwE, n = (E.cs || []).length, ct = E.ct, U = dwCadReady() ? _dwCUnit() : {lb:""};
   const btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
   const inp = (id, ph, lb) => `<label class="dw-num">${lb}<input id="${id}" type="text" inputmode="decimal" placeholder="${ph}" onkeydown="if(event.key==='Enter')dwCadTyped()"></label>`;
-  if(!dwCadReady()){ dwEdHint(E.bgErr ? `<span>⚠ The background did not load: ${_dwEsc(E.bgErr)}</span>` : `<span>Loading the AutoCAD drawing…</span>`); return; }
+  if(!dwCadReady()){ dwEdHint(E.bgErr ? `<span>⚠ The background did not load: ${_dwEsc(E.bgErr)}</span>` : `<span>Loading the ${E.d.bg && E.d.bg.pdf ? "plan" : "AutoCAD drawing"}…</span>`); return; }
   if(typeof dwCadKHint === "function" && dwCadKHint()) return;   // v300
   if(typeof dwCadOHint === "function" && dwCadOHint()) return;   // v301
   const picked = n ? `<span><b>${n}</b> picked</span>` : "";
@@ -1727,7 +1727,7 @@ window.dwCadLayersOpen = function(){
   C.ents.forEach(e => { cnt[e.l] = (cnt[e.l] || 0) + 1; });
   const lts = ["", ...Object.keys(C.base.ltypes || {})];
   const ed = E.canEdit;
-  dwSheet(`${dwSheetHead("AutoCAD layers", C.lays.length + " layer" + (C.lays.length === 1 ? "" : "s"))}<div class="dw-body" id="dwCLayBox">
+  dwSheet(`${dwSheetHead(E.d.bg && E.d.bg.pdf ? "Layers of the plan" : "AutoCAD layers", C.lays.length + " layer" + (C.lays.length === 1 ? "" : "s"))}<div class="dw-body" id="dwCLayBox">
     <div class="dw-note">Tick to show. 🔒 locks a layer: you see it but cannot pick it. Colour, line type and names are saved with the drawing and go into the DXF.</div>
     <div class="dw-clays">${C.lays.map(l => {
       const kk = jsArg(l.k), n = cnt[l.k] || 0;

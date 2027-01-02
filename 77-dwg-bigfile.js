@@ -1057,7 +1057,7 @@ window.dwBigSave = async function(){
   try{
     const f = await dwFilePut(r.data, {did:B.did, kind:"bg", enc:r.enc, onProgress:(a, n) => dwBusyMsg(n > 1 ? `Saving part ${a} of ${n}…` : "Saving…")});
     const bg = {kind:"dxf", fid:f.fid, parts:f.parts, enc:f.enc, bytes:f.bytes, name:B.name, ext:r.ext, layers:r.L.map(l => ({n:l[0], c:l[1]})), units:B.unit, ver:r.hdr.ver || "", at:dwNow(), by:dwMe()};
-    if(r.mode === "cad"){ bg.cad = 2; bg.n = r.n; }
+    if(r.mode === "cad"){ bg.cad = 2; bg.n = r.n; } if(B.x && B.x.fromPdf) bg.pdf = {n:B.x.fromPdf};
     const ms = dwMissOf(B.sc); if(ms.length) bg.miss = _dwShMiss(ms);              // v350: also said later, from the drawing's menu
     if(!B.area && B.sheets.length > 1) bg.many = B.sheets.length;                   // and that it holds several drawings side by side
     B.res = null; r.data = "";
