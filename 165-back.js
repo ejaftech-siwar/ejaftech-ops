@@ -234,7 +234,7 @@ function gbPageBack(){
 function _gbZ(el){ for(let n = el, k = 0; n && n.nodeType === 1 && k < 6; n = n.firstElementChild, k++){ const st = getComputedStyle(n); if(st.position === "fixed" || n !== el){ const z = parseInt(st.zIndex, 10); if(isFinite(z)) return z; if(st.position === "fixed") return 0; } } return 0; }
 // Windows lie on the page itself (children of body) or at the end of #content: a drawing of ten thousand lines is not searched for them
 function _gbFind(s){
-  if(/^#[\w-]+$/.test(s)){ const e = document.getElementById(s.slice(1)); return e ? [e] : []; }
+  if(/^#[\w-]+$/.test(s)){ const e = document.getElementById(s.slice(1)); return e && e.isConnected ? [e] : []; }      // the page that the audit plays has an element for every name, and none of them stands in it
   const at = s.startsWith("#content ") ? document.getElementById("content") : document.body; return at ? Array.from(at.children || []).filter(e => e.matches(s)) : [];
 }
 function gbWindows(){
