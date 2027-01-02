@@ -169,7 +169,7 @@ const FILES = /*files*/{
   "report.html":["06332f92829687c1bf5e35509453a1c5",1341],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["b2c163112f7065cf54130f35e91b331a",352451],
+  "app.css":["f1cf1b0cd4106afeec60331b4e12c410",352591],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],

@@ -28,6 +28,7 @@ In the window "Import PDF" (v385) the buttons Cancel and Import lay under the lo
 ### What
 - **The window rolls, and its buttons stay at its foot**, also on a low screen and with everything in it opened (app.css).
 - The cause: a window of the drawings is as high as the screen at the most, and its middle rolls. "Import PDF" draws itself anew with every choice and keeps its parts in a box of its own for that; this box did not pass the height on. Now every window that is built like this does.
+- **The window of the scanner and that of the alerts roll too.** With the phone held across, the line to type a serial number in lay under the edge.
 - "Import PDF" was the only window of the drawings with such a box. All other windows of the app that the tours open were looked through for the same fault, see below.
 
 ### Why no check had seen it

@@ -530,7 +530,7 @@ body.hdr-compact .logo-mark img{width:34px;height:34px;transition:width .25s,hei
 [data-theme="dark"] .an-dn{color:#FF8F8F}
 
 /* ═══ Smart Alerts panel ═══ */
-#alertsPanel,#scanOv{position:fixed;inset:0;z-index:130;background:rgba(var(--r080E1C,8,14,28),.55);backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding:10vh 14px 0}
+#alertsPanel,#scanOv{position:fixed;inset:0;z-index:130;background:rgba(var(--r080E1C,8,14,28),.55);backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding:10vh 14px 0;overflow-y:auto;overscroll-behavior:contain}      /* v387: rolls; on a phone held across, the line to type a number in lay under the edge */
 #alertsPanel.open,#scanOv.open{display:flex}
 .al-box,.scan-box{width:100%;max-width:460px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
 .al-hd,.scan-hd{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-weight:700;font-size:15px;color:var(--text);border-bottom:1px solid var(--line)}
