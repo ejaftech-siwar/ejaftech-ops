@@ -530,7 +530,7 @@ body.hdr-compact .logo-mark img{width:34px;height:34px;transition:width .25s,hei
 [data-theme="dark"] .an-dn{color:#FF8F8F}
 
 /* ═══ Smart Alerts panel ═══ */
-#alertsPanel,#scanOv{position:fixed;inset:0;z-index:130;background:rgba(var(--r080E1C,8,14,28),.55);backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding:10vh 14px 0}
+#alertsPanel,#scanOv{position:fixed;inset:0;z-index:130;background:rgba(var(--r080E1C,8,14,28),.55);backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding:10vh 14px 0;overflow-y:auto;overscroll-behavior:contain}      /* v387: rolls; on a phone held across, the line to type a number in lay under the edge */
 #alertsPanel.open,#scanOv.open{display:flex}
 .al-box,.scan-box{width:100%;max-width:460px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
 .al-hd,.scan-hd{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-weight:700;font-size:15px;color:var(--text);border-bottom:1px solid var(--line)}
@@ -2360,6 +2360,9 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-ov.in{opacity:1}
 .dw-box{width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;background:var(--card);color:var(--text);border-radius:16px 16px 0 0;box-shadow:var(--shadow-lg);overflow:hidden}
 .dw-box.wide{max-width:820px}
+/* v387: head, body and foot lie directly in the box, and only then does the body roll and the foot stay in sight. A window
+   that draws itself anew keeps them in one box of its own (Import PDF, 164): that one passes the height on */
+.dw-box > div:only-child:not(.dw-body){flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 @media (min-width:620px){.dw-ov{align-items:center;padding:16px}.dw-box{border-radius:16px;max-height:88vh}}
 .dw-hd{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff;background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3))}
 .dw-hd > div{flex:1;min-width:0}

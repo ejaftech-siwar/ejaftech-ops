@@ -19,6 +19,29 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v387 — 2027-01-02
+Built on v386. No new rule, no new APK, no new file of the app. A small version of its own, because nobody could import a PDF on a phone with a longer window.
+
+### Why
+In the window "Import PDF" (v385) the buttons Cancel and Import lay under the lower edge of the screen as soon as the window was longer than it: with a file of several pages, a chosen scale with its warning, or the layers opened. Nothing could be rolled, so nobody could get to them.
+
+### What
+- **The window rolls, and its buttons stay at its foot**, also on a low screen and with everything in it opened (app.css).
+- The cause: a window of the drawings is as high as the screen at the most, and its middle rolls. "Import PDF" draws itself anew with every choice and keeps its parts in a box of its own for that; this box did not pass the height on. Now every window that is built like this does.
+- **The window of the scanner and that of the alerts roll too.** With the phone held across, the line to type a serial number in lay under the edge.
+- "Import PDF" was the only window of the drawings with such a box. All other windows of the app that the tours open were looked through for the same fault, see below.
+
+### Why no check had seen it
+A test in a browser brought the button into sight by a script and then tapped it. A script can roll what no finger can. Now `tests/tools/reach.js` works out for every button and field whether rolling brings it into sight, and fills each window once with a very long text to see whether the buttons of its foot stay. The tours (every panel and window of the drawings, every tab of every role), the pictures at 402 px and the test of Back (80 places) use it for every window they open.
+
+### Checks
+- `tests/checks-v387.cjs`, 5 checks: how windows are built, and that the tours look.
+- `tests/browser-test.mjs`: a PDF of fourteen pages at 402 × 874 and 402 × 560, with a warning and the layers opened: the three buttons can be touched, a finger rolls down to the last field, and the check itself finds the fault of v386 when it is put back.
+
+### Known limits
+- Not tried on a real phone yet.
+- This version does not change what comes in from a PDF: its colours, line widths, scale and the choice of pages follow in the next one.
+
 ## v386 — 2027-01-02
 Built on v385. No new rule, no new APK. One new file of the app: `165-back.js`.
 

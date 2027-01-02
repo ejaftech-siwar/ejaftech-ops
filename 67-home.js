@@ -91,6 +91,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:387, L:[
+    {ic:"\u{1F4C4}", t:"Import PDF: the buttons are there again", d:"The window of a PDF rolls under the finger, and Cancel and Import stay at its foot, however many pages, layers and notes it shows.", tab:"Drawings", at:"Drawings, Import"}]},
   {v:386, L:[
     {ic:"\u2190", t:"Back goes one step, not out of the app", d:"The swipe from the left or right edge and the Back button close what lies on top: a question, a list, a window, a tool. Then they return to the page before, where you had been reading. On the first page a message comes before the app is left.", tab:"Dashboard", at:"Everywhere"},
     {ic:"\u270D\uFE0F", t:"Nothing written is lost by it", d:"A form that was changed and not saved asks before it closes: Stay or Leave. A drawing asks as before.", tab:"Dashboard", at:"Every form opened from a list"}]},

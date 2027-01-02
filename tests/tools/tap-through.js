@@ -58,7 +58,7 @@ const ensure=async()=>{if(!_dwE||!document.getElementById('dwEd')){last='reopen'
 await ensure();const done=new Set(),T0=Date.now(),LIM=/^(obj|tap|tob)/.test(ARG)?200000:70000,TL=()=>Date.now()-T0<LIM;out.where=place;
 const NO=/dw3dClose|dwClose\(|dwWalkOff|dwDelete|dwEdClose|dwExit|docClose|dwBldGo\(|dwOpen\(|dwBldGoFloor/;const h=k=>{let n=0;for(const c of k)n=(n*31+c.charCodeAt(0))>>>0;return n};
 const CLOSED=/^(×|✕|Close|Cancel|← ?Back|←)$/;
-const chk=()=>{const t=document.body.innerText,m=t.match(/\[object Object\]|\bundefined\b|\bNaN\b/);if(m){const q=t.slice(Math.max(0,m.index-60),m.index+30).replace(/\s+/g,' ');if(!done.has('T'+q)){done.add('T'+q);add('TEXT',q)}}};
+const chk=()=>{const t=document.body.innerText,m=t.match(/\[object Object\]|\bundefined\b|\bNaN\b/);if(m){const q=t.slice(Math.max(0,m.index-60),m.index+30).replace(/\s+/g,' ');if(!done.has('T'+q)){done.add('T'+q);add('TEXT',q)}}for(const r of [...gkReach(),...gkReachLong()])if(!done.has('R'+r)){done.add('R'+r);add('OUT OF REACH',r)}};
 const T1=place==='ed'?30:50;
 const click=async b=>{last=P.join(' > ')+' > '+b.textContent.trim().replace(/\s+/g,' ').slice(0,26)+' ['+(b.getAttribute('onclick')||'').slice(0,70)+']';if(window.lastTap)lastTap(last);try{if(!b.click)b.dispatchEvent(new MouseEvent('click',{bubbles:true}));else b.click()}catch(e){add('CLK',e.message)}await zzz(T1);chk()};
 const list=()=>btns(document.body).filter(b=>!NO.test(b.getAttribute('onclick')||'')&&!b.closest('.app-header,.bottom-nav,#bottomNav'));
