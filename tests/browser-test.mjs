@@ -299,6 +299,7 @@ ok(true, "light and dark with every accent colour painted");
       const d = f.contentDocument, X = [...d.querySelectorAll(".phx")]; o.photos = X.length; o.shown = X.every(x => { const i = x.querySelector("img"); return i.complete && i.naturalWidth > 50; });
       o.whole = X.every(x => x.scrollHeight <= x.clientHeight + 2 && x.scrollWidth <= x.clientWidth + 2); o.text = d.body.textContent.includes("Tested and handed over."); o.head = /Photos and Comments \(2\)/.test(d.body.textContent) && d.body.textContent.includes("#007");
     }catch(e){ o.err = String(e && e.message || e); }
+    docClose();      // v386: until v385 the report stayed open and was closed later by the history of a drawing that had nothing to do with it
     return o;
   });
   ok(!cap.err && cap.kept && cap.grew && cap.wide && cap.fingers, "v348: a comment typed under a photo is kept, and its box grows on a phone's width" + (cap.err || !cap.kept || !cap.grew || !cap.wide || !cap.fingers ? " \u2014 " + JSON.stringify(cap) : ""));

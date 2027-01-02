@@ -59,7 +59,7 @@ A window closed by its own button leaves nothing behind that a Back would have t
 - Android Developers, "Tasks and the back stack": Back on the first screen of an app puts it in the background from Android 12 on, and ends it before. The message on the first page is a habit of many Android apps, not a rule of Android.
 
 ### Checks whose expected value changed
-The place that answers Back is another one, so five older checks look there: `checks-v344` (a document closes by Back), `checks-v347` (one layer over the home page; a profile over a drawing), `checks-v350` (Back in the review of devices), `checks-v351` (going to another floor asks once), `checks-v383` (Back in the plan from photos keeps what was typed). What they ask for is the same.
+The place that answers Back is another one, so five older checks look there: `checks-v344` (a document closes by Back), `checks-v347` (one layer over the home page; a profile over a drawing), `checks-v350` (Back in the review of devices), `checks-v351` (going to another floor asks once), `checks-v383` (Back in the plan from photos keeps what was typed). What they ask for is the same. `tests/browser-test.mjs` closes the report of its v348 check itself: until v385 that report was closed by chance, when a drawing opened after it went back in the history.
 
 ### Known limits
 - Not tried on a real phone yet: the swipe itself, the arrow Android draws at the edge, and the app installed on the home screen. To the page they are the same Back as the button that was tried.
