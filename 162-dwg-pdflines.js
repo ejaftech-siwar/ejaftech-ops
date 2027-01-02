@@ -213,7 +213,7 @@ function _pdlNote(D){ let i = D.L.findIndex(l => l.n === "PDF comments"); if(i <
 
 // What kind of page this is: "lines" a plan that can be edited, "scan" a picture of one, "both", or "none".
 function pdlKind(D){
-  const A = D.w * D.h || 1; let pic = 0, px = 0; D.I.forEach(q => { const a = (q.b[2] - q.b[0]) * (q.b[3] - q.b[1]); pic += a; if(a > 0.2 * A) px = Math.max(px, q.w); });
+  const A = D.w * D.h || 1; let pic = 0, px = 0; D.I.forEach(q => { const a = (q.b[2] - q.b[0]) * (q.b[3] - q.b[1]); pic += a; if(a > 0.2 * A) px = Math.max(px, Math.round(Math.sqrt(q.w * (q.h || q.w) / a) * D.w)); });      // how many of its points go over the width of the page
   let n = 0; D.G.forEach(g => { if(g.k ? !(g.c >= 0xF8F8F8 && (g.c & 255) >= 0xF8) : 1) n++; }); const share = Math.min(1, pic / A);
   return {k:share > 0.45 ? n < 60 ? "scan" : "both" : n >= 12 ? "lines" : share > 0.15 && n < 60 ? "scan" : n ? "lines" : "none", n, share, px};
 }

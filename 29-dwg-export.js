@@ -474,7 +474,8 @@ function dwPaintBg(P, d, bg, xf, A, opt){
   if(!bg) return;
   const o = opt || {}, gray = d.bgMode !== "color";
   if(bg.kind === "img"){
-    P.image({url:bg.url, w:bg.w, h:bg.h}, xf.X(0), xf.Y(-bg.h), bg.w * xf.k, bg.h * xf.k);
+    const q = bg.px || {k:1, x:0, y:0};      // v385
+    P.image({url:bg.url, w:bg.w, h:bg.h}, xf.X(q.x), xf.Y(q.y - bg.h * q.k), bg.w * q.k * xf.k, bg.h * q.k * xf.k);
     if(gray){ P.style({fill:"#FFFFFF", op:0.35}); P.path([[A.x, A.y, A.x + A.w, A.y, A.x + A.w, A.y + A.h, A.x, A.y + A.h]], true); }
     return;
   }

@@ -110,7 +110,7 @@ function _dwVtRail(R, V, In, u){
 }
 function dwVtOf(E, X){
   const key = String(X.o.area || ""), H = E.d.bld ? dwBldHt(E.d) : Math.max(2.4, X.o.h + 0.2), u = X.u;
-  if(X.gBg !== E.bg || X.gKey !== key){ X.gBg = E.bg; X.gKey = key; X.G = _dwBgGeo(E.bg, u, X.o.area); }
+  const src = typeof _dwWlBg === "function" && _dwWlBg(E) || E.bg; if(X.gBg !== src || X.gKey !== key){ X.gBg = src; X.gKey = key; X.G = _dwBgGeo(src, u, X.o.area); }
   const F = E.d.bld && typeof dwBldFloors === "function" ? dwBldFloors(E.d.bld.id) : [], me = F.findIndex(d => d.id === E.id), last = F.length > 1 && me === F.length - 1;
   X.V = _dwVtRead(X.G, u, X.R, X.In, H, {top:last || !!(E.d.bld && E.d.bld.rf)}); _dwVtRail(X.R, X.V, X.In, u);
   // the same stair or lift on a floor that has it already: it stands the same way there

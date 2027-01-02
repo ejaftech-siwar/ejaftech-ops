@@ -599,7 +599,7 @@ const _dwShTitle = o => `${o.no}${o.sys ? " \u00B7 " + dwShSys(o.sys) : ""}`;
 function dwShPanel(){
   const B = _dwBig, sc = B.sc, U = Object.keys(DW_UNITS), M = typeof dwMissOf === "function" ? dwMissOf(sc) : [];
   const d = (state.drawings || []).find(x => x.id === B.did), used = d && !_dwShFree(d);
-  dwSheet(`${dwSheetHead(B.x.fromDwg ? "Import DWG" : "Import DXF", B.name)}
+  dwSheet(`${dwSheetHead(_dwBigKind(B.x), B.name)}
   <div class="dw-body" id="bgBody">
     ${_dwShSeg(B)}
     ${sc.short ? `<div class="dw-warn">This file ends in the middle: it was not saved or copied to its end, so part of the drawing is missing. Copy it to the phone again if you can.</div>` : ""}

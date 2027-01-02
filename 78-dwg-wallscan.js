@@ -743,7 +743,9 @@ function _dwWlCol(p, n, z, own){
 //         In, R:what was read, M:the walls, doors and columns as they would be kept, ck:the place looked at}
 const DW_WL_C = {o:"#1565C0", i:"#00897B", q:"#EF6C00", x:"#8D99A6", l:"#F57C00"};
 let _dwWlMem = null;                                                  // a review that was put away goes on where it was
-function dwWlCan(E){ return !!(E && E.canEdit && E.bg && E.bg.kind === "dxf"); }
+function dwWlCan(E){ return !!(E && E.canEdit && E.bg && (E.bg.kind === "dxf" || (E.bg.kind === "img" && typeof dwPdTraced === "function"))); }
+// v385: what the walls are read from: the lines of the plan, or those that were followed in a picture (163, 164)
+function _dwWlBg(E){ const b = E.bg, r = E.d.bg; if(!b) return null; if(b.kind !== "dxf") return typeof dwPdTrBg === "function" ? dwPdTrBg(E) : null; if(r && r.scan) b.scan = 1; return b; }
 // v351: how much what was read looks like the walls of a building: joined, of a wall's thickness, and broken by doors.
 // Rows of cabinets, cable trays and furniture run in pairs too, but nobody walks through them.
 function _dwWlLike(R){
@@ -828,11 +830,15 @@ function _dwWlOut(W, gaps){
   return out;
 }
 function dwWlOpen(){
-  const E = _dwE; if(!dwWlCan(E)) return toast(E && E.bgErr ? "The plan is not loaded" : "This needs a DWG or DXF plan under the drawing");
+  const E = _dwE; if(!dwWlCan(E)) return toast(E && E.bgErr ? "The plan is not loaded" : "This needs a plan under the drawing: a DWG, a DXF, a PDF or a picture");
   const u = dwUpm(E.d); if(!(u > 0)){ dwEdHint(`<span>The walls need the plan's scale first: tap two points a known distance apart.</span><button type="button" onclick="dwSetMode('cal')">Calibrate</button>`, 7000); return; }
   if(E.tb === "cad") dwCadSwitch();
   if(E.wl) dwWlAway();      // v370: chosen again from the menu in the middle of a review: it goes on, with its answers
   dwSheetClose();
+  if(!_dwWlBg(E)){ // v385: a picture: its lines are followed first
+    if(E.trOn) return; E.trOn = true; dwEdHint("Looking for the walls in the picture… this can take a little while");
+    return dwPdTraced(E).then(b => { E.trOn = false; if(_dwE === E && b && dwWlCan(E) && dwUpm(E.d) === u) _dwGuard(() => _dwWlStart(E, u), "wlrev"); }, e => { E.trOn = false; if(_dwE === E) dwEdHint(`⚠ The picture could not be read: ${_dwEsc((e && e.message) || e)}`, 7000); });
+  }
   dwEdHint("Reading the walls of the plan…");
   setTimeout(() => { if(_dwE !== E || !dwWlCan(E)) return; _dwGuard(() => _dwWlStart(E, u), "wlrev"); }, 40);
 }
@@ -851,7 +857,7 @@ function _dwWlStart(E, u, area){
   if(!old && area === undefined && typeof dwShOfBg === "function"){ const L = dwShOfBg(E.bg, E.d); if(L.length > 1){ dwEdHint(""); return _dwWlWhich(E, L, u); } }
   if(old && area === undefined) E.wl = Object.assign({}, old, {bg:null, In:null, ck:null});
   else {
-    const g = dwWlGuess(E.bg, u, false, area), H = {}; (E.d.walls || []).forEach(w => { if(w.ty !== "sep" && w.h > 0) H[w.h] = (H[w.h] || 0) + 1; });
+    const g = dwWlGuess(_dwWlBg(E), u, false, area), H = {}; (E.d.walls || []).forEach(w => { if(w.ty !== "sep" && w.h > 0) H[w.h] = (H[w.h] || 0) + 1; });
     const top = Object.keys(H).sort((a, b) => H[b] - H[a])[0], h = E.d.bld && typeof dwBldHt === "function" ? dwRound(dwBldHt(E.d) - dwBldSlab(E.d), 2) : top ? Number(top) : 3;
     E.wl = {key, fid, u, L:g.rows.sort((a, b) => (g.walls.has(b.n) - g.walls.has(a.n)) || (b.col - a.col) || b.sc - a.sc || b.len - a.len), by:g.by,
       o:{walls:g.walls, cols:g.cols, area:area || null, noT:[], single:0, gap:"leave", h, tyO:"ext", tyI:"int", col:!(E.d.bld && E.d.bld.rf), rp:E.d.bld && E.d.bld.rf && h > 1.4 ? 1.1 : 0}, sk:[], ga:[], hist:[]};
@@ -871,7 +877,7 @@ function _dwWlTo(x, y, w, h){
 // The walls are read again whenever a choice changes.
 function _dwWlRead1(E){
   const X = E.wl, u = X.u, o = X.o; X.svg = "";
-  if(!X.In || X.bg !== E.bg){ X.bg = E.bg; X.In = _dwWlFeed(E.bg, u, {walls:o.walls, cols:o.cols, area:o.area}); }
+  const src = _dwWlBg(E); if(!X.In || X.bg !== src){ X.bg = src; X.In = _dwWlFeed(src, u, {walls:o.walls, cols:o.cols, area:o.area}); }
   const I = X.In, m = (x, y) => [(x - I.cx) / u, (y - I.cy) / u];
   const P = {single:o.single, gap:o.gap, noT:o.noT, skip:X.sk.map(q => [...m(q[0], q[1]), ...m(q[2], q[3]), q[4]]), gapAt:X.ga.map(q => [...m(q[0], q[1]), q[2]])};
   try{

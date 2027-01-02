@@ -67,8 +67,9 @@ function _sknRead(px, w, h, o){
     var T2 = dist(core, 0); for(i = 0; i < n; i++) if(B[i] && T2[i] <= rt + 1) S[i] = 1; T2 = null;
     var PS = pieces(S); PS.C.forEach(function(c){ if(c.n < 30 || Math.max(c.x1 - c.x0, c.y1 - c.y0) < 3 * pen){ PS.wipe(c, S); } });
     // columns in black walls: where the black is much wider than any wall is thick
-    var SH = new Int32Array(600), sw = function(a){ if(a > thick && a < 600) SH[a]++; }; for(y = 0; y < h; y++){ k = 0; for(x = 0; x < w; x++){ if(S[y * w + x]) k++; else if(k){ sw(k); k = 0; } } } for(x = 0; x < w; x++){ k = 0; for(y = 0; y < h; y++){ if(S[y * w + x]) k++; else if(k){ sw(k); k = 0; } } }
-    var wide = function(k){ var s = 0; for(var q = Math.round(0.88 * k); q <= 1.12 * k && q < 600; q++) s += SH[q]; return s; }, wm = 0, tW = 0; for(k = 1; k < 530; k++) wm = Math.max(wm, wide(k)); for(k = 529; k > 0 && !tW; k--) if(wide(k) > 0.15 * wm && SH[k] * 3 > wide(k) / (0.24 * k + 1)) tW = k;
+    // (how thick they are is told by the middle line of the black: long for a wall, a point for a column)
+    var RW = new Int32Array(800), wm = 0, tW = 0; for(y = 1; y < h - 1; y++) for(x = 1; x < w - 1; x++){ i = y * w + x; var t0 = T1[i]; if(!S[i] || t0 < 6) continue; if((t0 >= T1[i - 1] && t0 >= T1[i + 1]) && (t0 >= T1[i - w] && t0 >= T1[i + w])) RW[Math.min(799, Math.round(2 * t0 / 3) - 1)]++; }
+    for(k = 1; k < 799; k++) wm = Math.max(wm, RW[k - 1] + RW[k] + RW[k + 1]); for(k = 798; k > 0 && !tW; k--) if(RW[k - 1] + RW[k] + RW[k + 1] > Math.max(0.08 * wm, 12 * k)) tW = k;
     lumpW = tW; if(tW){ var rc = 0.75 * tW, C2 = new Uint8Array(n), m2 = 0; for(i = 0; i < n; i++) if(S[i] && T1[i] > 3 * rc){ C2[i] = 1; m2++; } if(m2){ var PL = pieces(C2); PL.C.forEach(function(c){ var v = []; if(c.n > 8){ PL.pts(c, function(x, y){ v.push(x, y); }); lump.push({v:v, r:rc}); } }); } C2 = null; }
     outlines(S).forEach(function(v){ var q = tidy(v, true); if(q.length >= 6) sol.push(q); });
   }
@@ -223,7 +224,7 @@ function _sknRead(px, w, h, o){
   // a black piece that is all but a rectangle is a column, or a piece of wall
   SV = SV.map(function(P){ var b = [Infinity, Infinity, -Infinity, -Infinity], A = 0; for(var i = 0, j = P.length - 2; i < P.length; j = i, i += 2){ b[0] = Math.min(b[0], P[i]); b[2] = Math.max(b[2], P[i]); b[1] = Math.min(b[1], P[i + 1]); b[3] = Math.max(b[3], P[i + 1]); A += P[j] * P[i + 1] - P[i] * P[j + 1]; } A = Math.abs(A) / 2; return P.length !== 8 && A > 0.9 * (b[2] - b[0]) * (b[3] - b[1]) ? [b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3]] : P; });
   var col = []; lump.forEach(function(q){ var b = [Infinity, Infinity, -Infinity, -Infinity]; for(var i = 0; i < q.v.length; i += 2){ var x = q.v[i] + 0.5, y = q.v[i + 1] + 0.5, X = x * cs + y * sn, Y = -x * sn + y * cs; if(X < b[0]) b[0] = X; if(X > b[2]) b[2] = X; if(Y < b[1]) b[1] = Y; if(Y > b[3]) b[3] = Y; } b[0] -= q.r; b[1] -= q.r; b[2] += q.r; b[3] += q.r; var W = b[2] - b[0], H = b[3] - b[1], mx = (b[0] + b[2]) / 2, my = (b[1] + b[3]) / 2;
-    if(Math.max(W, H) > 5 * Math.min(W, H) || SV.some(function(P){ return P.length === 8 && Math.abs(P[0] + P[4] - 2 * mx) < W / 2 && Math.abs(P[1] + P[5] - 2 * my) < H / 2 && Math.abs(Math.abs(P[4] - P[0]) - W) < 0.3 * W; })) return; col.push([...back(b[0], b[1]), ...back(b[2], b[1]), ...back(b[2], b[3]), ...back(b[0], b[3])]); });
+    if(Math.max(W, H) > 5 * Math.min(W, H) || SV.some(function(P){ return P.length === 8 && mx > Math.min(P[0], P[4]) && mx < Math.max(P[0], P[4]) && my > Math.min(P[1], P[5]) && my < Math.max(P[1], P[5]); })) return; col.push([...back(b[0], b[1]), ...back(b[2], b[1]), ...back(b[2], b[3]), ...back(b[0], b[3])]); });
   sol = SV.map(function(P){ var v = []; for(var i = 0; i < P.length; i += 2) v.push(...back(P[i], P[i + 1])); return v; });
   return {seg:out, arc:arc, sol:sol, col:col, pen:pen, skew:sk, ink:ink / n, w:w, h:h};
 }
@@ -247,10 +248,12 @@ function sknGray(cv){
 }
 // What was read, as the background that the wall reader (78) takes: in the units of the picture, y upwards from its top edge.
 // Four lines that meet at their ends are one closed shape: a desk, a shaft, a cabinet.
-function sknBg(R){
-  const P = (v, z, f) => { const p = new Float64Array(v.length); for(let i = 0; i < v.length; i += 2){ p[i] = v[i]; p[i + 1] = -v[i + 1]; } const g = {z:z ? 1 : 0, p}; if(f) g.f = f; return g; };
-  const S = R.seg, at = new Map(), K = (x, y) => Math.round(x) * 8191 + Math.round(y), near = (x, y) => { const o = []; for(let a = -1; a < 2; a++) for(let b = -1; b < 2; b++) (at.get(K(x + a, y + b)) || []).forEach(q => { if(Math.hypot(S[q[0]][2 * q[1]] - x, S[q[0]][2 * q[1] + 1] - y) < 1.2) o.push(q); }); return o; };
-  S.forEach((q, i) => [0, 1].forEach(e => { const k = K(q[2 * e], q[2 * e + 1]); if(!at.has(k)) at.set(k, []); at.get(k).push([i, e]); }));
+// f: points of the stored picture for a point that was read; at: where that picture lies, {k: units for a point, x, y: its upper left corner}
+function sknBg(R, f, at){
+  const s = (f || 1) * (at && at.k > 0 ? at.k : 1), ox = (at && at.x) || 0, oy = (at && at.y) || 0;
+  const P = (v, z, f) => { const p = new Float64Array(v.length); for(let i = 0; i < v.length; i += 2){ p[i] = v[i] * s; p[i + 1] = -v[i + 1] * s; } const g = {z:z ? 1 : 0, p}; if(f) g.f = f; return g; };
+  const S = R.seg, EM = new Map(), K = (x, y) => Math.round(x) * 8191 + Math.round(y), near = (x, y) => { const o = []; for(let a = -1; a < 2; a++) for(let b = -1; b < 2; b++) (EM.get(K(x + a, y + b)) || []).forEach(q => { if(Math.hypot(S[q[0]][2 * q[1]] - x, S[q[0]][2 * q[1] + 1] - y) < 1.2) o.push(q); }); return o; };
+  S.forEach((q, i) => [0, 1].forEach(e => { const k = K(q[2 * e], q[2 * e + 1]); if(!EM.has(k)) EM.set(k, []); EM.get(k).push([i, e]); }));
   const used = new Uint8Array(S.length), quad = [], end = (i, e) => [S[i][2 * e], S[i][2 * e + 1]];
   S.forEach((q, i) => {
     if(used[i]) return; const go = (i, e) => { const p = end(i, e), d = end(i, 1 - e), L = Math.hypot(p[0] - d[0], p[1] - d[1]); return near(p[0], p[1]).filter(n => { if(n[0] === i || used[n[0]]) return false; const a = end(n[0], n[1]), b = end(n[0], 1 - n[1]), l = Math.hypot(b[0] - a[0], b[1] - a[1]); return Math.abs((p[0] - d[0]) * (b[0] - a[0]) + (p[1] - d[1]) * (b[1] - a[1])) < 0.06 * L * l; }); };
@@ -259,7 +262,7 @@ function sknBg(R){
   const L = S.filter((q, i) => !used[i]).map(q => P(q.slice(0, 4), 0)).concat(quad.map(v => P(v, 1)));
   R.arc.forEach(q => { const n = Math.max(6, Math.ceil(Math.abs(q[4]) / (Math.PI / 24))), v = []; for(let i = 0; i <= n; i++){ const a = q[3] + q[4] * i / n; v.push(q[0] + q[2] * Math.cos(a), q[1] + q[2] * Math.sin(a)); } L.push(P(v, 0)); });
   const ly = [{n:"Scan lines", c:7, polys:L, texts:[]}, {n:"Scan solid", c:8, polys:R.sol.map(v => P(v, 1, 1)), texts:[]}]; if(R.col && R.col.length) ly.push({n:"Scan columns", c:6, polys:R.col.map(v => P(v, 1, 1)), texts:[]});
-  return {kind:"dxf", o:[0, 0], scan:1, ext:{minX:0, minY:-R.h, maxX:R.w, maxY:0}, layers:ly};
+  return {kind:"dxf", o:[ox, oy], scan:1, ext:{minX:ox, minY:oy - R.h * s, maxX:ox + R.w * s, maxY:oy}, layers:ly};
 }
 
 Object.assign(window, {sknRead, _sknRead, sknGray, sknBg});
