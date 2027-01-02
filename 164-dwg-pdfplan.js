@@ -13,7 +13,8 @@
 // drawn already is never touched: the plan comes in under it, in its units.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const _dwPdN = v => Number(v).toLocaleString("en-GB"), _dwPdPl = (n, a, b) => `${_dwPdN(n)} ${n === 1 ? a : b || a + "s"}`;
+const _dwPdN = v => Number(v).toLocaleString("en-GB");
+function _dwPdPl(n, a, b){ return `${_dwPdN(n)} ${n === 1 ? a : b || a + "s"}`; }
 // The drawing a plan goes onto: {d, has: something is drawn, upm, ext}
 function dwPdHost(did){
   const d = _dwE && _dwE.id === did ? _dwE.d : (state.drawings || []).find(x => x.id === did); if(!d) return {d:null, has:false, upm:0};

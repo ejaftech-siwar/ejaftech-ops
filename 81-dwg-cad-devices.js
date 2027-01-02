@@ -300,7 +300,7 @@ function _dwDvMake(E, G){
 // E.dv = {G: the kinds of block, R: what _dwDvMake found, L: the devices as items, ck: the one looked at, hist}
 const DW_DV_MEM = "girek-dw-blocks", DW_DV_SEEN = "girek-dw-asked";
 const _dwDvStore = (k, v) => { try{ if(v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return null; };
-function dwDvCan(E){ return !!(E && E.canEdit && E.bg && E.bg.kind === "dxf"); }
+function dwDvCan(E){ return !!(E && E.canEdit && E.bg && E.bg.kind === "dxf" && !(E.d.bg && E.d.bg.pdf)); }      // v385: a PDF knows no blocks
 window.dwDvOpen = function(area){
   const E = _dwE; if(!dwDvCan(E)) return toast(E && E.bgErr ? "The plan is not loaded" : "This needs a DWG or DXF plan under the drawing");
   const u = dwUpm(E.d); if(!(u > 0)){ dwEdHint(`<span>The devices need the plan's scale first: tap two points a known distance apart.</span><button type="button" onclick="dwSetMode('cal')">Calibrate</button>`, 7000); return; }
@@ -433,7 +433,7 @@ window.dwDvShown = function(on){ const E = _dwE; if(!E || !E.canEdit || !E.d.cad
 // ── after an import: the walls and the devices are offered once ──────────────
 function _dwDvAny(E){ if(!E.bg || !E.bg.cad || (E.d.cad && (E.d.cad.hd || []).length)) return 0; try{ return _dwDvKinds(E, _dwDvStore(DW_DV_MEM)).reduce((s, g) => s + (g.k && (g.sure > 1) ? g.L.length : 0), 0); }catch(e){ return 0; } }
 function dwDvLoaded(){
-  const E = _dwE; if(!E || !E.d.bg || !dwDvCan(E)) return; const f = E.d.bg.fid, seen = _dwDvStore(DW_DV_SEEN) || [], fresh = E.wlAsk === f, nw = E.d.bg.nw && !seen.includes(f); if(!fresh && !nw) return; E.wlAsk = "";
+  const E = _dwE; if(!E || !E.d.bg || !E.canEdit || !E.bg || E.bg.kind !== "dxf") return; const f = E.d.bg.fid, seen = _dwDvStore(DW_DV_SEEN) || [], fresh = E.wlAsk === f, nw = E.d.bg.nw && !seen.includes(f); if(!fresh && !nw) return; E.wlAsk = "";
   const u = dwUpm(E.d); if(!(u > 0)) return; const w = !(E.d.walls || []).length && ((E.d.bld && E.d.bg.nw && !String(E.d.bld.rv || "").includes("w")) || (E.d.bg.pdf && E.d.bg.n > 11) || dwWlGuess(E.bg, u, true).walls.size > 0), v = _dwDvAny(E); if(!w && !v) return;      // v351: a floor of a building is offered its walls whatever its layers are called
   const no = `<button type="button" onclick="dwDvLater()">Not now</button>`, sh = typeof dwShOfBg === "function" ? dwShOfBg(E.bg, E.d).length : 0;
   if(sh > 1) return dwEdHint(`<span>This plan holds ${sh} drawings side by side. Import the file as a building to have each floor over the other, or take the walls and devices of one drawing at a time.</span><button type="button" class="pri" onclick="dwPickPlan(dwPlanChosen)">Import as a building</button>${w ? `<button type="button" onclick="dwWlOpen()">Walls</button>` : ""}${v ? `<button type="button" onclick="dwDvOpen()">Devices</button>` : ""}${no}`);

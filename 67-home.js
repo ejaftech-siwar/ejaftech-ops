@@ -106,6 +106,10 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:385, L:[
+    {ic:"\u{1F4C4}", t:"A PDF becomes a plan you can change", d:"A PDF printed from AutoCAD, Revit or the like comes in as lines, texts and layers, at its own scale. Girêk reads its walls, doors and windows, you check them, and rooms, racks and systems go on it in 2D and 3D. Several pages become the floors of a building.", tab:"Drawings", at:"A drawing, ⋯, Add a plan"},
+    {ic:"\u{1F5A8}\uFE0F", t:"A scanned plan, as far as it goes", d:"The app says when a PDF is only a picture. It looks for walls, columns, doors and windows in it for you to correct; texts and furniture stay a picture.", tab:"Drawings", at:"A drawing, ⋯, Add a plan"},
+    {ic:"\u2194\uFE0F", t:"A new plan under what you drew", d:"Walls, devices and cables stay when a PDF or a picture is added or replaced. Tap a corner of the plan and the place where it belongs, and it moves there, turned and sized if you wish.", tab:"Drawings", at:"A drawing, ⋯, Move the plan into its place"}]},
   {v:384, L:[
     {ic:"\u{1F6AA}", t:"Doors of a rack, as they are", d:"Front and rear are chosen each by itself: mesh, glass, solid sheet, a cooling door at the rear, or none, in one leaf or two. For one rack, its whole row or all of them. The 3D view, the sheets and the bill follow.", tab:"Drawings", at:"A drawing, Data Center, or a tap on a rack, Doors"},
     {ic:"\u{1F4F7}", t:"Which walls have a photo", d:"In the plan from photos every wall of a room shows whether it was photographed. Add the missing ones from there, say that nothing is on a wall, or type its doors and windows. Typed measures alone are still enough.", tab:"Drawings", at:"Drawings, New drawing sheet, Plan from photos of the site"},
