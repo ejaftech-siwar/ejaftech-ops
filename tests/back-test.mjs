@@ -123,6 +123,18 @@ console.log("Back in the moment in which the app takes its spare entries away");
   lost.forEach(t => console.log("    " + t)); ok(!lost.length && at0.every(h => h === 0), `none of ${n} Backs is lost, at any moment after a window closed by its own button (${lost.length} were; ${[...new Set(at0)]})`);
 }
 
+console.log("A phone that is busy while the app takes its spare entries away");
+{
+  await start(p); await touch(p); const bad = []; let n = 0;
+  for(const ms of [150, 210, 232, 240, 246, 260]){
+    await p.evaluate(() => { uiChoose("Pick", [{v:1, label:"One"}]); }); await touch(p); await sleep(120); n++;
+    await p.evaluate(ms => { [...document.querySelectorAll(".ui-dlg-wrap")].find(x => !x._gone).querySelector(".cancel").click(); setTimeout(() => { const t = Date.now(); while(Date.now() - t < 1500); newsOpen(); }, ms); }, ms); await touch(p); await sleep(ms + 2100);
+    const s = await here(p); if(s.tab === "OUT" || s.ids[0] !== ".hx-ov,.ga") bad.push(`${ms}: ${JSON.stringify(s.ids || s.tab)} \u00B7 ${await p.evaluate(() => __log.slice(-5).join(" | ")).catch(() => "")}`);
+    if(s.tab === "OUT") await start(p); await touch(p); await p.evaluate(() => BKT.clear()); await touch(p); await sleep(300);
+  }
+  bad.forEach(t => console.log("    " + t)); ok(!bad.length, `a window opened while the phone is busy stays open: none of its own steps is taken for a Back (${n} moments, ${bad.length} wrong)`);
+}
+
 console.log("A drawing with something not saved");
 await start(p); await touch(p); await p.evaluate(() => switchTab("Drawings")); await touch(p); await p.evaluate(async () => { await dwOpen("1"); _dwE.dirty = true; }); await touch(p);
 const dw = []; for(let k = 0; k < 6; k++){ await back(p, 260); const s = await here(p); dw.push(s.tab === "OUT" ? "OUT" : s.ids[0]); }

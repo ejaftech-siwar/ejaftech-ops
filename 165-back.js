@@ -273,11 +273,14 @@ function _gbFloor(){ return gbGuard() && !_gb.said ? 1 : 0; }
 // ── The history ─────────────────────────────────────────────────────────────
 function _gbPush(n){ try{ while(_gb.h < n){ history.pushState({gb:_gb.h + 1}, ""); _gb.h++; } }catch(e){} }
 function _gbGo(to){      // steps back over spare entries by itself
-  if(_gb.own || to >= _gb.h) return;
-  _gb.own = {to, at:Date.now()}; try{ history.go(to - _gb.h); }catch(e){ _gb.own = null; }
+  const s = history.state, h = s && Number.isInteger(s.gb) ? s.gb : _gb.h;      // where the browser really is: a step too many would leave the app
+  if(_gb.own || to >= h) return;
+  _gb.own = {to, at:Date.now(), n:0}; try{ history.go(to - h); }catch(e){ _gb.own = null; }
 }
 function gbSync(){
-  const o = _gb.own; if(o){ if(Date.now() - o.at < (o.hit ? 200 : 1200)) return gbSoon(); _gb.own = null; }
+  // Its own steps back are on their way. They count as lost after a second in which the app could have heard of them, and not
+  // by the clock: a phone that is busy opening a large drawing hears late, and would take them for a Back of the person.
+  const o = _gb.own, t = Date.now(); if(o){ if(t - o.at >= 140){ o.at = t; o.n++; } if(o.n < (o.hit ? 2 : 8)){ clearTimeout(_gb.q2); _gb.q2 = setTimeout(gbSync, 150); return; } _gb.own = null; }
   const n = gbSteps().length + _gbPages(), g = n ? (gbGuard() ? 1 : 0) : _gbFloor();
   if(!n){
     if(_gb.h > g){ if(!_gb.tm) _gb.tm = setTimeout(() => { _gb.tm = 0; if(Date.now() - _gb.down < 1500) return gbSoon(); if(!gbSteps().length && !_gbPages()) _gbGo(_gbFloor()); else gbSync(); }, 240); }

@@ -57,8 +57,11 @@ await T("on a computer the first page has no message: one Back goes to the site 
 for(const how of ["follow it", "are dropped for it", "and it become one way"]) await T("a Back in the very moment the app takes its spare entries away is not lost, when these " + how + ": the message comes, and the next Back leaves", `
   H.touch(); put("w"); H.touch(); open = []; H.touch(); await zz(260); const d = H.due.length, h0 = H.at();
   if(X === "follow it"){ H.press(); H.run(); } else if(X === "are dropped for it"){ H.due.length = 0; H.press(); } else { const k = H.due[0]; H.due[0] = k - 1; H.run(); }
-  await zz(2); const a = said.length; await zz(260); gbSync(); await rest(); const at = H.at(); H.touch(); put("again"); H.touch(); await zz(5); H.press(); await zz(2); const b = open.length; await rest(); const n = said.length; H.press(); await zz(2); await rest(); const c = said.length; H.press();
+  await zz(2); const a = said.length; await zz(700); await rest(); const at = H.at(); H.touch(); put("again"); H.touch(); await zz(5); H.press(); await zz(2); const b = open.length; await rest(); const n = said.length; H.press(); await zz(2); await rest(); const c = said.length; H.press();
   return d === 1 && h0 > 3 && a === 1 && at === 0 && b === 0 && n === 1 && c === 2 && H.out && H.bare === 0 || J([d, h0, a, at, b, n, c, H.out, H.bare]);`, how);
+await T("the app's own steps back that arrive late, because the phone was busy opening a drawing, are not taken for a Back: the drawing stays", `
+  H.touch(); put("w"); H.touch(); open = []; H.touch(); await zz(260); const d = H.due.length; const t = Date.now(); while(Date.now() - t < 1400); put("drawing"); gbSync(); gbSync(); await zz(20); gbSync(); const g = H.due.length; H.run(); await zz(5);
+  const a = open.length, b = log.length, h = H.at(); H.touch(); H.press(); await zz(2); return d === 1 && g === 1 && a === 1 && b === 0 && h === 1 && !open.length && !H.out || J([d, g, a, b, h, open, H.out]);`);
 await T("the app started anew on an entry of a window that is gone goes back to its first entry by itself", `
   H.touch(); put("a", "b"); H.touch(); open = []; _gb.trail.length = 1; await rest(); return H.at() === 1 && _gb.h === 1 || J([H.at(), _gb.h]);`);
 await T("on the sign-in screen nothing of the person before is gone back to", `
