@@ -1922,6 +1922,7 @@ async function dwSaveRaster(did, url, w, h, m){
   const bg = {kind:m.kind, fid:f.fid, parts:f.parts, enc:"url", bytes:f.bytes, name:m.name, w, h, page:m.page || 0, plot:m.plot || 0,
     ext:{minX:0, minY:-h, maxX:w, maxY:0}, at:dwNow(), by:dwMe()};
   if(m.scan) bg.scan = 1; if(m.sk) bg.sk = m.sk; if(m.pdf) bg.pdf = m.pdf;
+  if(m.rec){ Object.assign(m.rec, {bg, org:[0, 0], upm:m.upm || 0, units:"px", bgMode:m.col || "color"}); _dwBgCache.set(f.fid, dwBgImg(bg, url)); return; }      // v388: one of several pages, stored with its drawing (166)
   // v385: what is drawn already keeps its place and its scale: the picture is laid under it. px: units for a point of the picture, its left and its upper edge
   const A = m.place || (typeof dwPdUnder === "function" ? dwPdUnder(did, w, h) : null);
   if(A && A.px){ const q = bg.px = A.px; bg.ext = {minX:q.x, minY:q.y - h * q.k, maxX:q.x + w * q.k, maxY:q.y}; }

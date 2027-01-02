@@ -5,8 +5,9 @@
 //   gkReach()      the buttons and fields of the open windows that no rolling brings into sight: ["what it is"]
 //   gkReachLong()  the same with every open window filled with a very long text, and the two buttons of its foot in sight without rolling; each
 //                  kind of window once. What is put in is taken out again.
+// What lies in a folded part (<details> that is shut) is not shown, though the browser gives it a place: it counts once it is unfolded.
 (() => {
-  const seen = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+  const seen = e => { if(e.checkVisibility && !e.checkVisibility()) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
   const name = e => `${e.tagName.toLowerCase()} "${(e.textContent.trim() || e.getAttribute("aria-label") || e.placeholder || e.id || e.className || "").replace(/\s+/g, " ").slice(0, 34)}"`;
   // what is still sliding in is set to its end: nobody presses a button within that quarter of a second, and where it will lie is the question
   const still = () => { if(document.getAnimations) for(const a of document.getAnimations()) try{ a.finish(); }catch(e){} };      // one without an end cannot be finished

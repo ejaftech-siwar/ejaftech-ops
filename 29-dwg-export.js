@@ -1,5 +1,7 @@
 const DW_HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,0,556,0,222,556,333,1000,556,556,333,1000,667,333,1000,0,611,0,0,222,222,333,333,350,556,1000,333,1000,500,333,944,0,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500];
 const DW_HELVB = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,0,556,0,278,556,500,1000,556,556,333,1000,667,333,1000,0,611,0,0,278,278,500,500,350,556,1000,333,1000,556,333,944,0,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
+const DW_TIMES = [250,333,408,500,500,833,778,180,333,333,500,564,250,333,250,278,500,500,500,500,500,500,500,500,500,500,278,278,564,564,564,444,921,722,667,667,722,611,556,722,722,333,389,722,611,889,722,722,556,722,667,556,611,722,722,944,722,722,611,333,278,333,469,500,333,444,500,444,500,444,333,500,500,278,278,500,278,778,500,500,500,500,333,389,278,500,500,722,500,500,444,480,200,480,541,350,500,350,333,500,444,1000,500,500,333,1000,556,333,889,350,611,350,350,333,333,444,444,350,500,1000,333,980,389,333,722,350,444,722,250,333,500,500,500,500,200,500,333,760,276,500,564,333,760,333,400,564,300,300,333,500,453,250,333,300,310,500,750,750,750,444,722,722,722,722,722,722,889,667,611,611,611,611,333,333,333,333,722,722,722,722,722,722,722,564,722,722,722,722,722,722,556,500,444,444,444,444,444,444,667,444,444,444,444,444,278,278,278,278,500,500,500,500,500,500,500,564,500,500,500,500,500,500,500,500];      // v388: Times, as Adobe's table of the fourteen fonts every PDF reader has
+const DW_TIMESB = [250,333,555,500,500,1000,833,278,333,333,500,570,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,570,570,570,500,930,722,667,722,722,667,611,778,778,389,500,778,667,944,722,778,611,778,722,556,667,722,722,1000,722,722,667,333,278,333,581,500,333,500,556,444,556,444,333,500,556,278,333,556,278,833,556,500,556,556,444,389,333,556,500,722,500,500,444,394,220,394,520,350,500,350,333,500,500,1000,500,500,333,1000,556,333,1000,350,667,350,350,333,333,500,500,350,500,1000,333,1000,389,333,722,350,444,722,250,333,500,500,500,500,220,500,333,747,300,500,570,333,747,333,400,570,300,300,333,556,540,250,333,300,330,500,750,750,750,500,722,722,722,722,722,722,1000,722,667,667,667,667,389,389,389,389,722,722,778,778,778,778,778,570,778,722,722,722,722,722,611,556,500,500,500,500,500,500,722,444,444,444,444,444,278,278,278,278,500,556,500,500,500,500,500,570,500,556,556,556,556,500,556,500];
 // Girêk — ELV Drawings (v293) · export
 // ═══════════════════════════════════════════════════════════════════════════
 //  EXPORT: PDF · SVG · PNG / JPG · DXF · Excel
@@ -49,10 +51,11 @@ function _dwBidi(s){
   return m && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/.test(m[0]) ? "\u202B" + s + "\u202C" : s;
 }
 // Width of a text in em (Helvetica metrics); estimated for other scripts.
-function dwTextEm(s, bold){
+function dwTextEm(s, bold, face){
   const codes = dwWinAnsi(s);
   if(!codes) return String(s || "").length * 0.56;
-  const T = bold ? DW_HELVB : DW_HELV;
+  if(face === "m") return codes.length * 0.6;      // v388: Courier
+  const T = face === "s" ? (bold ? DW_TIMESB : DW_TIMES) : bold ? DW_HELVB : DW_HELV;
   let w = 0;
   for(const c of codes) w += (c >= 32 && c <= 255 ? T[c - 32] : 556) || 556;
   return w / 1000;
@@ -122,7 +125,7 @@ class DwPdf {
     const s = this.st, o = this.cur.ops;
     if(!s.stroke && !s.fill) return;
     const a = s.fill && s.op != null && s.op < 1 ? Math.max(0.02, Math.round(s.op * 100) / 100) : 1;
-    if(a < 1){ this.alpha.add(a); o.push("q /Ga" + Math.round(a * 100) + " gs"); }
+    if(a < 1 || s.mu){ this.alpha.add(s.mu ? -a : a); o.push("q /Ga" + Math.round(a * 100) + (s.mu ? "m" : "") + " gs"); }      // v388: mu, what lies under it shows through
     if(s.stroke){
       const c = _dwRgb(s.stroke);
       o.push(`${_dwF3(c[0])} ${_dwF3(c[1])} ${_dwF3(c[2])} RG ${this.pt(Math.max(0.05, s.lw || 0.25))} w ${s.dash && s.dash.length ? "[" + s.dash.map(v => this.pt(v)).join(" ") + "] 0 d" : "[] 0 d"}`);
@@ -130,7 +133,7 @@ class DwPdf {
     if(s.fill){ const c = _dwRgb(s.fill); o.push(`${_dwF3(c[0])} ${_dwF3(c[1])} ${_dwF3(c[2])} rg`); }
     build(o);
     o.push(s.fill && s.stroke ? (s.eo ? "B*" : "B") : s.fill ? (s.eo ? "f*" : "f") : "S");
-    if(a < 1) o.push("Q");
+    if(a < 1 || s.mu) o.push("Q");
   }
   path(subs, closed){
     const list = subs.filter(p => p && p.length >= 4);
@@ -163,20 +166,21 @@ class DwPdf {
     if(!codes){
       // a picture of the text, placed when the file is finished
       const n = this.txi.length;
-      this.txi.push({s:_dwBidi(s), size, bold:O.bold, color:O.color, al:O.al, va:O.va, rot:O.rot, x, y, n});
+      this.txi.push({s:_dwBidi(s), size, bold:O.bold, color:O.color, al:O.al, va:O.va, rot:O.rot, x, y, n, wid:O.wid});
       this.cur.ops.push(`%%TX${n}%%`);
       return;
     }
-    const w = dwTextEm(s, O.bold) * size;
+    const w0 = dwTextEm(s, O.bold, O.face) * size, tz = O.wid > 0 && w0 > 0 ? Math.max(20, Math.min(400, 100 * O.wid / w0)) : 100, w = w0 * tz / 100;      // v388: wid, how wide the words are on the paper
     const dx = O.al === "c" ? -w / 2 : O.al === "r" ? -w : 0;
     const dy = O.va === "m" ? -0.36 * size : O.va === "t" ? -0.74 * size : 0;
     const a = (O.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
     const X = x + dx * ca - dy * sa, Y = y + dx * sa + dy * ca;
     const str = "(" + codes.map(c => c === 40 ? "\\(" : c === 41 ? "\\)" : c === 92 ? "\\\\" : (c < 32 || c > 126) ? "\\" + c.toString(8).padStart(3, "0") : String.fromCharCode(c)).join("") + ")";
-    const font = O.bold ? "/F2" : "/F1", tm = `${_dwF3(ca)} ${_dwF3(sa)} ${_dwF3(-sa)} ${_dwF3(ca)} ${this.pt(X)} ${this.pt(Y)} Tm`;
+    const nf = (O.face === "s" ? 3 : O.face === "m" ? 5 : 1) + (O.bold ? 1 : 0), font = "/F" + nf, k = O.it ? 0.2126 : 0; if(nf > 2) this.faces = true;      // v388: Times, Courier, slanted by 12 degrees
+    const tm = `${_dwF3(ca)} ${_dwF3(sa)} ${_dwF3(ca * k - sa)} ${_dwF3(sa * k + ca)} ${this.pt(X)} ${this.pt(Y)} Tm`;
     if(O.halo) this.cur.ops.push(`BT 1 Tr 1 1 1 RG ${this.pt(size * 0.22)} w ${font} ${this.pt(size)} Tf ${tm} ${str} Tj ET`);
     const c = _dwRgb(O.color);
-    this.cur.ops.push(`BT 0 Tr ${_dwF3(c[0])} ${_dwF3(c[1])} ${_dwF3(c[2])} rg ${font} ${this.pt(size)} Tf ${tm} ${str} Tj ET`);
+    this.cur.ops.push(`BT 0 Tr ${_dwF3(c[0])} ${_dwF3(c[1])} ${_dwF3(c[2])} rg ${font} ${this.pt(size)} Tf ${tz !== 100 ? _dwF2(tz) + " Tz " : ""}${tm} ${str} Tj${tz !== 100 ? " 100 Tz" : ""} ET`);
   }
   image(src, x, y, w, h){
     if(!src || !src.url) return;
@@ -201,8 +205,8 @@ class DwPdf {
       cx.font = font; cx.fillStyle = t.color || "#1A1A2E"; cx.textBaseline = "alphabetic";
       cx.fillText(t.s, px, Math.round(fpx * 1.1));
       const j = _dwUnDataUrl(cv.toDataURL("image/jpeg", 0.95));
-      const wmm = cv.width / scale, hmm = cv.height / scale, base = (cv.height - fpx * 1.1) / scale, pad = px / scale;
-      const textW = tw / scale;
+      const sx = t.wid > 0 ? Math.max(0.2, Math.min(4, t.wid * scale / tw)) : 1, wmm = cv.width / scale * sx, hmm = cv.height / scale, base = (cv.height - fpx * 1.1) / scale, pad = px / scale * sx;
+      const textW = tw / scale * sx;
       const dx = (t.al === "c" ? -textW / 2 : t.al === "r" ? -textW : 0) - pad;
       const dy = (t.va === "m" ? -0.36 * t.size : t.va === "t" ? -0.74 * t.size : 0) - base;
       const a = (t.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
@@ -220,14 +224,15 @@ class DwPdf {
     const nCatalog = add(null), nPages = add(null);
     const nF1 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     const nF2 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-    const gsRefs = [...this.alpha].filter(a => a < 1).map(a => `/Ga${Math.round(a * 100)} ${add(`<< /Type /ExtGState /ca ${a} >>`)} 0 R`);
+    const more = this.faces ? ["Times-Roman", "Times-Bold", "Courier", "Courier-Bold"].map((n, i) => ` /F${i + 3} ${add(`<< /Type /Font /Subtype /Type1 /BaseFont /${n} /Encoding /WinAnsiEncoding >>`)} 0 R`).join("") : "";
+    const gsRefs = [...this.alpha].filter(a => a < 1).map(a => a < 0 ? `/Ga${Math.round(-a * 100)}m ${add(`<< /Type /ExtGState /ca ${-a} /BM /Multiply >>`)} 0 R` : `/Ga${Math.round(a * 100)} ${add(`<< /Type /ExtGState /ca ${a} >>`)} 0 R`);
     const imRefs = [];
     this.imgs.forEach((im, i) => {
       if(!im.jpeg) return;
       const n = add({dict:`<< /Type /XObject /Subtype /Image /Width ${im.jpeg.w} /Height ${im.jpeg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.jpeg.bytes.length} >>`, stream:im.jpeg.bytes});
       imRefs.push(`/Im${i} ${n} 0 R`);
     });
-    const res = `<< /Font << /F1 ${nF1} 0 R /F2 ${nF2} 0 R >>${gsRefs.length ? " /ExtGState << " + gsRefs.join(" ") + " >>" : ""}${imRefs.length ? " /XObject << " + imRefs.join(" ") + " >>" : ""} >>`;
+    const res = `<< /Font << /F1 ${nF1} 0 R /F2 ${nF2} 0 R${more} >>${gsRefs.length ? " /ExtGState << " + gsRefs.join(" ") + " >>" : ""}${imRefs.length ? " /XObject << " + imRefs.join(" ") + " >>" : ""} >>`;
     const kids = [];
     for(const pg of this.pages){
       const body = enc.encode(pg.ops.join("\n").replace(/%%TX(\d+)%%/g, (m, n) => tx[+n] || ""));
@@ -265,7 +270,7 @@ class DwSvg {
   style(o){ this.st = Object.assign({stroke:null, fill:null, lw:0.25, dash:null, op:1, eo:false}, o || {}); }
   attrs(){
     const s = this.st;
-    return ` fill="${s.fill || "none"}"${s.fill && s.op != null && s.op < 1 ? ` fill-opacity="${s.op}"` : ""}${s.eo ? ` fill-rule="evenodd"` : ""}` +
+    return ` fill="${s.fill || "none"}"${s.fill && s.op != null && s.op < 1 ? ` fill-opacity="${s.op}"` : ""}${s.eo ? ` fill-rule="evenodd"` : ""}${s.mu ? ` style="mix-blend-mode:multiply"` : ""}` +
       (s.stroke ? ` stroke="${s.stroke}" stroke-width="${_dwF3(Math.max(0.05, s.lw || 0.25))}"${s.dash && s.dash.length ? ` stroke-dasharray="${s.dash.map(_dwF3).join(" ")}"` : ""} stroke-linejoin="round" stroke-linecap="round"` : ` stroke="none"`);
   }
   path(subs, closed){
@@ -286,7 +291,7 @@ class DwSvg {
     const X = _dwF3(x), Y = _dwF3(this.H - y);
     const anc = O.al === "c" ? "middle" : O.al === "r" ? "end" : "start";
     const dy = O.va === "m" ? 0.36 * O.size : O.va === "t" ? 0.74 * O.size : 0;
-    this.out.push(`<text x="${X}" y="${Y}"${dy ? ` dy="${_dwF3(dy)}"` : ""}${O.rot ? ` transform="rotate(${_dwF3(-O.rot)} ${X} ${Y})"` : ""} font-size="${_dwF3(Math.max(0.3, O.size))}" font-family="Helvetica, Arial, 'IBM Plex Sans Arabic', sans-serif"${O.bold ? ` font-weight="700"` : ""} text-anchor="${anc}" fill="${O.color}"${O.halo ? ` stroke="#FFFFFF" stroke-width="${_dwF3(O.size * 0.22)}" paint-order="stroke"` : ""}>${_dwEsc(_dwBidi(s))}</text>`);
+    this.out.push(`<text x="${X}" y="${Y}"${dy ? ` dy="${_dwF3(dy)}"` : ""}${O.rot ? ` transform="rotate(${_dwF3(-O.rot)} ${X} ${Y})"` : ""} font-size="${_dwF3(Math.max(0.3, O.size))}" font-family="${O.face === "s" ? "Times New Roman, Times, serif" : O.face === "m" ? "Courier New, monospace" : "Helvetica, Arial, 'IBM Plex Sans Arabic', sans-serif"}"${O.it ? ` font-style="italic"` : ""}${O.bold ? ` font-weight="700"` : ""}${O.wid > 0 ? ` textLength="${_dwF3(O.wid)}" lengthAdjust="spacingAndGlyphs"` : ""} text-anchor="${anc}" fill="${O.color}"${O.halo ? ` stroke="#FFFFFF" stroke-width="${_dwF3(O.size * 0.22)}" paint-order="stroke"` : ""}>${_dwEsc(_dwBidi(s))}</text>`);
   }
   image(src, x, y, w, h){ if(src && src.url) this.out.push(`<image href="${src.url}" x="${_dwF3(x)}" y="${_dwF3(this.H - y - h)}" width="${_dwF3(w)}" height="${_dwF3(h)}" preserveAspectRatio="none"/>`); }
   clip(x, y, w, h){ const id = "dwc" + (++this.n); this.defs.push(`<clipPath id="${id}"><rect x="${_dwF3(x)}" y="${_dwF3(this.H - y - h)}" width="${_dwF3(w)}" height="${_dwF3(h)}"/></clipPath>`); this.out.push(`<g clip-path="url(#${id})">`); }
@@ -479,6 +484,7 @@ function dwPaintBg(P, d, bg, xf, A, opt){
     if(gray){ P.style({fill:"#FFFFFF", op:0.35}); P.path([[A.x, A.y, A.x + A.w, A.y, A.x + A.w, A.y + A.h, A.x, A.y + A.h]], true); }
     return;
   }
+  if(bg.pl > 0 && typeof _dwPlLoops === "function") return dwPaintPl(P, bg, xf, A, o, gray);
   const ox = bg.o ? bg.o[0] : 0, oy = bg.o ? bg.o[1] : 0;
   const X0 = A.x - 2, X1 = A.x + A.w + 2, Y0 = A.y - 2, Y1 = A.y + A.h + 2;
   bg.layers.forEach(L => {
@@ -509,6 +515,25 @@ function dwPaintBg(P, d, bg, xf, A, opt){
       P.text(t.s, x, y, {size:sz, al, va:t.va, rot:r, color:tc});
     }
   });
+}
+// v388: a page of a PDF as it was plotted: one thing after the other, each in its own colour, its lines as wide as on that paper at the size it has on this
+// sheet. Neighbours of one kind go into one path.
+function dwPaintPl(P, bg, xf, A, o, gray){
+  const ox = bg.o ? bg.o[0] : 0, oy = bg.o ? bg.o[1] : 0, X0 = A.x - 2, X1 = A.x + A.w + 2, Y0 = A.y - 2, Y1 = A.y + A.h + 2, by = new Map(), mm = bg.pl * xf.k;
+  bg.layers.forEach(L => {
+    if(o.hide && o.hide[L.n] === false) return;
+    const own = g => { const k = g.id == null ? g : g.id; let q = by.get(k); if(!q) by.set(k, q = {n:g.n || 0, L, F:[], S:[], X:[]}); return q; };
+    L.polys.forEach(g => { if(g.f !== 2) own(g)[g.f === 1 ? "F" : "S"].push(g); }); L.texts.forEach(t => own(t).X.push(t));
+  });
+  let now = null, subs = [], cl = []; const put = () => { if(now && subs.length){ P.style(now.st); P.path(subs, now.st.fill ? true : cl); } now = null; subs = []; cl = []; };
+  const sheet = p => { const m = new Array(p.length); let a = Infinity, b = Infinity, c = -Infinity, e = -Infinity; for(let i = 0; i < p.length; i += 2){ const x = m[i] = xf.X(p[i] + ox), y = m[i + 1] = xf.Y(p[i + 1] + oy); if(x < a) a = x; if(x > c) c = x; if(y < b) b = y; if(y > e) e = y; } return c < X0 || a > X1 || e < Y0 || b > Y1 || Math.max(c - a, e - b) < 0.02 ? null : m; };
+  const add = (k, st, L, c) => { if(!L.length) return; if(!now || now.k !== k || subs.length > 4000){ put(); now = {k, st}; } L.forEach((m, i) => { subs.push(m); cl.push(!!c[i]); }); };
+  [...by.values()].sort((p, q) => p.n - q.n).forEach(q => {
+    if(q.F.length){ const g = q.F[0], col = _dwPlCol(_dwPlInk(g, q.L), gray, 1), op = g.op > 0 ? g.op : 1, L = _dwPlLoops(q.F).map(sheet).filter(Boolean); if(op < 1 || g.mu) put(); add(["f", col, op, g.mu ? 1 : 0].join(), {fill:col, op, mu:g.mu ? 1 : 0}, L, []); if(op < 1 || g.mu) put(); }
+    q.S.forEach(g => { const m = sheet(g.p); if(!m) return; let c = _dwPlCol(_dwPlInk(g, q.L), gray, 0); if(g.op > 0 && g.op < 1) c = "#" + _dwRgb(c).map(v => Math.round(255 * (1 - (1 - v) * g.op)).toString(16).padStart(2, "0")).join(""); const lw = Math.max(0.05, (g.lw || 13) / 100 * mm); add(["s", c, lw.toFixed(3)].join(), {stroke:c, lw}, [m], [g.z]); });
+    q.X.forEach(t => { const sz = t.h / 0.716 * xf.k, x = xf.X(t.x + ox), y = xf.Y(t.y + oy), r = ((t.r || 0) % 360 + 360) % 360, a = r * Math.PI / 180, w = (t.w > 0 ? t.w : t.h * 0.62 * t.s.length) * xf.k, x1 = x + w * Math.cos(a), y1 = y + w * Math.sin(a); if(sz < 0.5 || Math.max(x, x1) < X0 - sz || Math.min(x, x1) > X1 + sz || Math.max(y, y1) < Y0 - sz || Math.min(y, y1) > Y1 + sz) return; put(); P.text(t.s, x, y, {size:sz, al:t.al, va:t.va, rot:r, bold:/b/.test(t.pf || ""), it:/i/.test(t.pf || ""), face:/s/.test(t.pf || "") ? "s" : /m/.test(t.pf || "") ? "m" : "", wid:t.w > 0 ? t.w * xf.k : 0, color:_dwPlCol(_dwPlInk(t, q.L), gray, 0)}); });
+  });
+  put();
 }
 // v351: numbers and tags take the free places beside their symbol, as on the screen (79), so that none is printed over another. The name of
 // a room and its area stay one under the other and go a little higher or lower when a device stands there; the text of a cable or a tray
