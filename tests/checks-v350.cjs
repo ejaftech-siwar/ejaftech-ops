@@ -113,7 +113,7 @@ await T("the mark of a door or window is never longer than suits its opening, ho
 {
   const e = src("28-dwg-editor.js"), c = src("app.css");
   W("the plan's own texts appear size by size, not all together", /dwTxShow\(\)/.test(e) && [0, 5, 11].every(i => c.includes(`.dw-x${i} .dw-t${i}`)) && ["28-dwg-editor.js", "35-dwg-cad.js", "39-dwg-cad-speed.js"].every(f => /_dwTxGroups\(/.test(src(f))));
-  W("the review of the devices has its Undo, its way back and its place in both menus", /E\.mode === "dvrev" && typeof dwDvUndo/.test(e) && /E\.mode === "dvrev" && typeof dwDvEnd/.test(e) && /v === "dv"\) dwDvOpen\(\)/.test(e) && /v === "dv"\) dwDvOpen\(\)/.test(src("31-dwg-build.js")));
+  W("the review of the devices has its Undo, its way back and its place in both menus", /E\.mode === "dvrev" && typeof dwDvUndo/.test(e) && /E\.mode === "dvrev" && typeof dwDvEnd/.test(src("165-back.js")) && /v === "dv"\) dwDvOpen\(\)/.test(e) && /v === "dv"\) dwDvOpen\(\)/.test(src("31-dwg-build.js")));
 }
 } finally { Object.keys(lend).forEach(k => { ctx[k] = kept[k]; }); ["__bg", "__b2", "__b3", "__b4"].forEach(k => { delete ctx[k]; }); }
 };

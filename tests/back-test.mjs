@@ -12,6 +12,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url), ROOT = path.resolve(process.argv[2] || "."), pw = require("playwright");
 const TYPES = {".html":"text/html", ".js":"text/javascript", ".mjs":"text/javascript", ".css":"text/css", ".json":"application/json", ".png":"image/png", ".woff2":"font/woff2", ".wasm":"application/wasm", ".svg":"image/svg+xml"};
+let THREE = ""; try{ THREE = path.join(path.dirname(require.resolve("three")), "three.min.js"); }catch(e){}
 const OUT = `<!DOCTYPE html><title>outside</title><body>outside the app</body>`;
 // the way the app had it until v385: an entry put back from inside the Back itself
 const OLD = `<!DOCTYPE html><title>control</title><body style="height:3000px">control<script>let n=3;history.pushState({a:1},"");addEventListener("popstate",()=>{if(n-->0)history.pushState({a:1},"")})</script></body>`;
@@ -31,7 +32,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const UA = {phone:"Mozilla/5.0 (Linux; Android 16; Phone) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"};
 async function open(android){
   const c = await browser.newContext({viewport:{width:402, height:780}, deviceScaleFactor:1, isMobile:true, hasTouch:true, serviceWorkers:"block", ...(android ? {userAgent:UA.phone} : {})});
-  await c.route(u => u.hostname !== "127.0.0.1", r => r.abort());
+  await c.route(u => u.hostname !== "127.0.0.1" && !/three\.min\.js/.test(u.href), r => r.abort());
+  if(THREE) await c.route(/three\.min\.js/, r => r.fulfill({path:THREE, contentType:"text/javascript"}));
   const p = await c.newPage(); p.on("dialog", d => d.accept("1").catch(() => {}));
   p.on("pageerror", e => errors.push((e.stack || e.message).slice(0, 400)));
   p.on("console", m => { if(m.type() === "error" && !/net::|firebase|Failed to load|GPU/i.test(m.text())) errors.push(m.text().slice(0, 300)); });
@@ -44,7 +46,12 @@ async function find(p){
   for(const y of [62, 58, 66, 54, 70, 50, 74, 78, 82, 46]) for(const x of [24, 20, 30]){ await p.goto(base + "out2.html"); await p.goto(base + "out.html"); click(x, y); await sleep(260); if(p.url().endsWith("out2.html")) return [x, y]; }
   return null;
 }
-async function back(p, ms){ if(at) click(...at); else await p.goBack({waitUntil:"commit", timeout:1500}).catch(() => {}); await sleep(ms || 130); }
+// one Back, and the time the app needs to answer it
+async function back(p, ms){
+  const h = () => p.url().includes("/index.html") ? p.evaluate(() => _gb.h).catch(() => "gone") : Promise.resolve("out"), was = await h(), t = Date.now();
+  if(at) click(...at); else await p.goBack({waitUntil:"commit", timeout:1500}).catch(() => {});
+  while(Date.now() - t < 1500 && await h() === was) await sleep(20); await sleep(ms || 60);
+}
 const here = async p => p.url().includes("/index.html") ? p.evaluate(() => ({tab:state.tab, ids:BKT.ids(), place:BKT.place(), h:_gb.h, msg:(document.getElementById("toast") || {}).textContent || ""})).catch(() => ({tab:"OUT"})) : {tab:"OUT"};
 const touch = async p => { await p.keyboard.press("F9"); await sleep(25); };      // a sign of the person that does nothing in the app
 
@@ -94,12 +101,12 @@ bad.forEach(t => console.log("    " + t));
 ok(!bad.length && tried > (only ? 0 : 120), `${N} places, ${tried} ways out of them, ${asked} questions before something written is lost: one step each, and the next Back goes one further (${bad.length} did not)`);
 
 console.log("Many in a row, with no touch in between");
-await p.evaluate(() => BKT.clear()); await touch(p);
-const steps = [() => switchTab("Projects"), () => { window._projView = "add"; render(); }, () => switchTab("Finance"), () => { window._finView = "quotes"; window.__navFade = true; render(); }, () => quoNew(), () => openPeriodDialog(), () => { uiChoose("Pick", [1, 2, 3, 4, 5, 6].map(v => ({v, label:"Choice " + v}))); }];
+await p.evaluate(() => { const e = document.getElementById("toast"); if(e) e.textContent = ""; return BKT.clear(); }); await touch(p);
+const steps = [() => switchTab("Projects"), () => { window._projView = "add"; render(); }, () => switchTab("Finance"), () => { window._finView = "quotes"; window.__navFade = true; render(); }, () => quoNew(), () => newsOpen(), () => { uiChoose("Pick", [1, 2, 3, 4, 5, 6].map(v => ({v, label:"Choice " + v}))); }];
 for(const f of steps){ await p.evaluate(`(${f})()`); await touch(p); }
 const seen = []; let end = -1;
 for(let k = 1; k <= 12; k++){ await back(p, 200); const s = await here(p); seen.push(s.tab === "OUT" ? "OUT" : (s.ids[0] || s.place) + (/once more/.test(s.msg) ? " (once more)" : "")); if(s.tab === "OUT"){ end = k; break; } }
-const want = ["#periodDialog", "form Finance", "Finance|quotes", "Finance|pl", "Projects|add", "Projects|list", "Dashboard|", "Dashboard| (once more)", "OUT"];
+const want = [".hx-ov,.ga", "form Finance", "Finance|quotes", "Finance|pl", "Projects|add", "Projects|list", "Dashboard|", "Dashboard| (once more)", "OUT"];
 ok(JSON.stringify(seen) === JSON.stringify(want), `a list, a window, a form, two parts of Finance, two of Projects and the first page, then the message, then out: ${seen.join(" \u203A ")}`);
 
 console.log("A drawing with something not saved");
@@ -107,8 +114,33 @@ await start(p); await touch(p); await p.evaluate(() => switchTab("Drawings")); a
 const dw = []; for(let k = 0; k < 6; k++){ await back(p, 260); const s = await here(p); dw.push(s.tab === "OUT" ? "OUT" : s.ids[0]); }
 ok(JSON.stringify(dw) === JSON.stringify([".ui-dlg-wrap", "#dwEd", ".ui-dlg-wrap", "#dwEd", ".ui-dlg-wrap", "#dwEd"]), `Back asks, Back again stays, three times over without a touch, and the drawing is still there: ${dw.join(" \u203A ")}`);
 
-console.log("The finger");
-await p.evaluate(() => { _dwE.dirty = false; return BKT.clear(); }); await touch(p);
+if(THREE){
+  console.log("In 3D");
+  const in3 = async f => { await p.evaluate(`(async () => { ${f} })()`); await sleep(60); await touch(p); }, until = async (f, ms) => { const t = Date.now(); while(Date.now() - t < ms){ if(await p.evaluate(f).catch(() => false)) return true; await sleep(100); } return false; };
+  await p.evaluate(() => { _dwE.dirty = false; return BKT.clear(); }); await touch(p); await p.evaluate(() => switchTab("Drawings")); await touch(p);
+  await in3(`await dwOpen("1")`); await in3(`await dw3dOpen()`); const up = await until("!!(_dw3 && _dw3.root && _dw3.dv && _dw3.dv.up)", 30000);
+  await in3(`dwWalkOn()`); await until("!!(_dw3 && _dw3.walk)", 8000); await in3(`dvTab("look")`); await in3(`dvCard("i1", 0)`); await in3(`uiChoose("Pick", [{v:1, label:"One"}])`);
+  const a = (await here(p)).ids, q = []; for(let k = 0; k < 6; k++){ await back(p, 200); const s = await here(p); q.push(s.ids ? s.ids[0] || s.place : "OUT"); }
+  ok(up && a.length === 6 && JSON.stringify(q) === JSON.stringify(a.slice(1).concat("Drawings|")), `a question, the card of a camera, the strip of buttons, the walk, the 3D view and the drawing close one after the other: ${a.concat(q.slice(-1)).join(" \u203A ")}`);
+  await in3(`await dwOpen("1")`); await in3(`await dw3dOpen()`); await until("!!(_dw3 && _dw3.root && _dw3.dv && _dw3.dv.up)", 30000);
+  await in3(`tvTry(true)`); await in3(`tvList()`); const b = (await here(p)).ids; const q2 = []; for(let k = 0; k < b.length; k++){ await back(p, 200); const s = await here(p); q2.push(s.ids ? s.ids[0] || s.place : "OUT"); }
+  ok(b[0] === "3d.list" && JSON.stringify(q2) === JSON.stringify(b.slice(1).concat("Drawings|")), `the trial of the systems: ${b.concat(q2.slice(-1)).join(" \u203A ")}`);
+}
+
+console.log("The finger and the keyboard");
+await p.evaluate(() => { if(typeof _dwE !== "undefined" && _dwE) _dwE.dirty = false; return BKT.clear(); }); await touch(p);
+{
+  const tap = async s => { const b = await p.locator(s).first().boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await sleep(350); };
+  await p.evaluate(() => { switchTab("Dashboard"); window.scrollTo(0, 0); }); const nav = await p.evaluate(() => [...document.querySelectorAll("#bottomNav .bnav-it")].map(b => b.textContent.trim()));
+  await tap("#bottomNav .bnav-it:nth-child(2)"); const a = (await here(p)).tab; await tap("#tabBar .tab:nth-child(2)"); const b = (await here(p)).tab; await tap("#bnavMore"); const m = (await here(p)).ids[0];
+  await back(p, 200); const c = await here(p); await back(p, 200); const d = await here(p); await back(p, 300); const e = await here(p);
+  ok(a !== "Dashboard" && b !== a && m === "#moreSheet" && !c.ids.length && c.tab === b && d.tab === a && e.tab === "Dashboard", `tapped by a finger: ${nav[1]}, ${b}, More; and back: ${c.tab}, ${d.tab}, ${e.tab}`);
+  await p.evaluate(() => { switchTab("Locations"); editLoc("c1"); }); await sleep(200); await touch(p); const f = "#content input[value='Place 1']", n = await p.locator(f).count();
+  if(n){ await p.locator(f).first().scrollIntoViewIfNeeded(); await tap(f); await p.keyboard.type(" X"); await sleep(100); }
+  await back(p, 200); const g = await here(p), v = await p.evaluate(() => locForm); await back(p, 250); const h = await here(p), w = await p.evaluate(() => [locForm, locEditId]);
+  ok(n > 0 && g.ids[0] === ".ui-dlg-wrap" && / X|X /.test(v) && h.ids[0] === "form Locations" && w[0] === v && w[1] === "c1", `written by the keyboard and not saved: Back asks, Back again stays, and the word is still there (${v}, ${g.ids[0]}, ${h.ids[0]})`);
+  await p.evaluate(() => BKT.clear()); await touch(p);
+}
 const swipe = async (x0, x1) => { const c = await p.context().newCDPSession(p), P = (x) => [{x, y:420, id:1}]; await c.send("Input.dispatchTouchEvent", {type:"touchStart", touchPoints:P(x0)}); for(let k = 1; k <= 8; k++){ await c.send("Input.dispatchTouchEvent", {type:"touchMove", touchPoints:P(x0 + (x1 - x0) * k / 8)}); await sleep(14); } await c.send("Input.dispatchTouchEvent", {type:"touchEnd", touchPoints:[]}); await sleep(450); return (await here(p)).tab; };
 await p.evaluate(() => switchTab("Overtime")); await touch(p); const g = await p.evaluate(() => [_swNext(-1), _swNext(1)]);
 const s1 = await swipe(6, 190), s2 = await swipe(398, 210), s3 = await swipe(120, 320), s4 = await swipe(300, 90);
@@ -117,7 +149,7 @@ ok(s3 === g[0] && s4 === "Overtime" && !!g[0], `a finger across the page still t
 await p.context().close();
 
 console.log("A computer");
-p = await open(false); await start(p); await touch(p); await p.evaluate(() => switchTab("Projects")); await touch(p); await back(p, 400); const c1 = await here(p); await back(p, 400); const c2 = await here(p);
+p = await open(false); await start(p); await touch(p); await p.evaluate(() => switchTab("Projects")); await touch(p); await back(p, 200); const c1 = await here(p); await back(p, 200); const c2 = await here(p);
 ok(c1.tab === "Dashboard" && c2.tab === "OUT", `no message there: the page before, then the site before (${c1.tab}, ${c2.tab})`);
 ok(!errors.length, "no error on the way" + (errors.length ? ": " + [...new Set(errors)].slice(0, 6).join(" | ") : ""));
 console.log(fails.length ? `\n${fails.length} FAILED` : `\nAll of it right, in ${Math.round((Date.now() - t0) / 1000)} s` + (at ? ", with the browser's own Back" : ""));

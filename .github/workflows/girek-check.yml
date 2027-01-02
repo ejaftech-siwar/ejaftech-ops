@@ -52,7 +52,7 @@ jobs:
       - name: Install the test browser, a screen and a mouse for it
         run: |
           mkdir -p ../girek-test && cd ../girek-test && npm init -y > /dev/null
-          npm install --no-audit --no-fund playwright@1
+          npm install --no-audit --no-fund three@0.149.0 playwright@1
           npx playwright install --with-deps chromium
           sudo apt-get install -y -q xvfb xdotool > /dev/null
       - name: Press the browser's own Back in every place of the app

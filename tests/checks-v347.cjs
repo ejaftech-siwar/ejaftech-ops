@@ -994,7 +994,8 @@ await T("a cable's end dragged off its device is untied from it also when the ph
 await T("Link to an asset finds a device by its serial number among more than 400 in Assets", r10_ED + `
   const E = mkE(D({items:[cam("c1", 2, 2)]})), kD = state.devices, kS2 = dwSheet, kG = document.getElementById; let h = ""; const el = {innerHTML:""}; E.sel = {t:"item", id:"c1"}; state.devices = Array.from({length:650}, (_, i) => ({id:"d" + i, deviceName:"Camera " + String(i).padStart(4, "0"), serialNumber:"SN-X" + i}));
   try{ dwSheet = x => { h = x; }; dwLinkOpen(); const n0 = (h.match(/class="dw-li"/g) || []).length; document.getElementById = id => id === "dwLinkList" ? el : null; if(!("innerHTML" in el)) return "no"; const rows = document.querySelectorAll; document.querySelectorAll = () => []; dwLinkFilter("sn-x٦٤٩"); document.querySelectorAll = rows; return n0 === 400 && /dwLinkPick\\((&quot;|")d649/.test(el.innerHTML) && (el.innerHTML.match(/class="dw-li"/g) || []).length === 1 || n0 + " " + el.innerHTML.slice(0, 200); }finally{ state.devices = kD; dwSheet = kS2; document.getElementById = kG; }` + r10_END);
-W("the phone's Back closes the profile of an asset that lies over a drawing, not the drawing under it", /if\(window\._profile && typeof closeProfile === "function"\)\{ closeProfile\(\)/.test(src("28-dwg-editor.js").slice(src("28-dwg-editor.js").indexOf('window.addEventListener("popstate"'))));
+{ const z = c => Number((new RegExp("(?:^|\\n)[^{}]*\\" + c + "[ ,{][^{}]*?z-index:(\\d+)").exec(src("app.css")) || [])[1]);      // v386: Back closes what is drawn on top (165)
+  W("the phone's Back closes the profile of an asset that lies over a drawing, not the drawing under it", z(".pf-ov") > z(".dw-ed") && /L\.sort\(\(a, b\) => b\.z - a\.z/.test(src("165-back.js")) && /\{s:"#content \.pf-ov", back:\(\) => window\._profile \? closeProfile\(\)/.test(src("165-back.js")), [z(".pf-ov"), z(".dw-ed")].join()); }
 }
 
 head("v347 · DRAWINGS: WALLS, STAIRS, 3D AND CAD TOOLS");
@@ -1397,15 +1398,7 @@ await T("on a site photo a 6 m pole is said to be 6 m high, its air terminal apa
   const a = f({it:{k:"pole", tag:"Pole 6 m", p:{pt:"oct", ph:6}}, M:{z1:6.5}}), b = f({it:{k:"dc_rack", tag:"RK", p:{}}, M:{z1:2.07}});
   return /^6 m high/.test(a) && b === "2.07 m high" || a + " | " + b;`);
 W("the picture of what a camera sees is drawn at the size it is saved in", /setSize\(W, H, false\); _eyeDraw\(V\);/.test(src("62-dwg-eye.js")), "a copy of the screen's canvas is enlarged");
-await T("a full-screen drawing tool opened over another keeps one step in the phone's history", `
-  const h = history, was = {p:h.pushState, r:h.replaceState, b:h.back, s:Object.getOwnPropertyDescriptor(h, "state")}, st = [{dwEd:"d"}], due = [];
-  const l0 = _dwLay, k0 = _dwLaySkip;
-  try{
-    Object.defineProperty(h, "state", {configurable:true, get:() => st[st.length - 1]});
-    h.pushState = s => { st.push(s); }; h.replaceState = s => { st[st.length - 1] = s; }; const back = () => { due.push(st.length - 1); }; h.back = back;      // as Chrome does it: later, to the entry before the one shown when it was asked
-    _dwLay = null; dwLayOpen("dwEye", "A", "", {}); dwLayOpen("dwEye", "A", "", {}); due.forEach(i => { st.length = i; });
-    const r = JSON.stringify(st); dwLayClose(true); return r === '[{"dwEd":"d"},{"dwx":"dwEye"}]' || r;
-  } finally { h.pushState = was.p; h.replaceState = was.r; h.back = was.b; if(was.s) Object.defineProperty(h, "state", was.s); else delete h.state; _dwLay = l0; _dwLaySkip = k0; }`);
+W("a full-screen drawing tool opened over another keeps one step in the phone's history", /function dwLayOpen\(id, title, sub, o\)\{\n  dwLayClose\(\);/.test(src("62-dwg-eye.js")) && !/history\./.test(src("62-dwg-eye.js")));      // v386: the history counts what is open, and there is one such layer at most
 await T("What if it fails: a board fed from another floor is named, not silently taken as fed from the city power", `
   const I = (id, k, x, p) => ({id, k, x, y:0, a:0, tag:id, p:p || {}}), D = p => _dwDefaults({id:"d", title:"t", upm:1, walls:[], rooms:[], cables:[], trays:[], items:[I("DB-2F", "pw_smdb", 0, p), I("RK", "dc_rack", 5, {db:"DB-2F", u:42, eq:[{id:"a", t:"switch", n:"SW", u:1, h:1}]})]});
   const f = p => _wfNoteList({W:dwWfModel(D(p))}).join(" "); return /DB-2F is fed from UPS-B1 on another floor/.test(f({fedTag:"UPS-B1"})) && !/another floor/.test(f({})) || f({fedTag:"UPS-B1"});`);

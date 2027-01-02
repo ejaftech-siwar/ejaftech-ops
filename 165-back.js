@@ -293,7 +293,7 @@ function gbPop(st){
   if(k >= was) return gbSoon();                                  // forward again: nothing to bring back
   if(_sw) { _sw = null; const c = document.getElementById("content"); if(c) _swBack(c); }      // the finger that swiped the edge does not turn the page too
   const end = r => {
-    if(r !== "first") return;
+    if(r !== "first"){ if(!gbSteps().length && _gb.trail.length < 2){ clearTimeout(_gb.tm); _gb.tm = 0; _gbGo(gbGuard() ? 1 : 0); } return; }      // all closed, on the first page: the spare entries go at once
     if(!gbGuard()){ try{ history.go(-_gb.h - 1); }catch(e){} return; }      // closed a moment ago, its spare entries still there
     toast("Go back once more to leave Gir\u00eak", 2600); _gbGo(0);
   };

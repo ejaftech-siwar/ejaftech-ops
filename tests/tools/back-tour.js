@@ -97,7 +97,7 @@ window.BKT = (() => {
     {n:"a drawing", t:"Drawings", go:async () => { await dwOpen("1"); }, s:"#dwEd", x:"#dwEd .dw-ib"},
     {n:"a device picked", t:"Drawings", pre:async () => { await dwOpen("1"); }, go:() => { _dwE.sel = {t:"item", id:"i1"}; dwEdRenderSel(); dwEdPanel(); }, s:"ed.tool", x:"#dwPanel .dw-x"},
     {n:"a tool in hand", t:"Drawings", pre:async () => { await dwOpen("1"); }, go:() => { dwSetMode("wall"); }, s:"ed.tool"},
-    {n:"a wall half drawn", t:"Drawings", pre:async () => { await dwOpen("1"); dwSetMode("wall"); }, go:() => { _dwE.tmp = {kind:"wall", pts:[[1, 1], [3, 1]]}; dwEdRenderTmp(); }, s:"ed.line"},
+    {n:"a wall half drawn", t:"Drawings", pre:async () => { await dwOpen("1"); dwSetMode("wall"); }, go:() => { _dwE.tmp = {kind:"wall", pts:[1, 1, 3, 1], ids:[]}; dwEdRenderTmp(); }, s:"ed.line"},
     {n:"the layers", t:"Drawings", pre:async () => { await dwOpen("1"); }, go:() => { dwLayersOpen(); }, s:"#dwSheet", x:"#dwSheet .dw-x"},
     {n:"a rack", t:"Drawings", pre:async () => { await dwOpen("1"); }, go:() => { dwRackOpen("i2"); }, s:"#dwSheet", x:"#dwSheet .dw-x"},
     {n:"the cables of a rack", t:"Drawings", pre:async () => { await dwOpen("1"); dwRackOpen("i2"); }, go:() => { dwSheet(`${dwSheetHead("Cable")}<div class="dw-body"></div><div class="dw-ft"><button data-gb onclick="dwRackOpen('i2')">Back to the rack</button></div>`); }, s:"#dwSheet", same:1},
