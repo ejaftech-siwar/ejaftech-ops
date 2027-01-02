@@ -30,6 +30,7 @@ What was wrong, and what is put right:
 - **Colours.** Each colour became the nearest of AutoCAD's numbered ones. Now every line, area and text keeps its own.
 - **Line widths.** All lines were drawn with one. Now each is as wide as it was plotted and grows with the plan; far away it never gets thinner than can be seen.
 - **Areas.** All were drawn at 55% and together, so that two lying over each other cut a hole. Now each covers as much as on the sheet, and everything lies over each other in the order of the sheet: a white piece in a wall is a window again and not grey.
+- **Scans stay scans.** A scanned sheet is one colour too, nearly: its paper. What covers the whole of its frame has to be of one colour everywhere to be an area, and a large stencil in black and white with thin strokes is a scan.
 - **Missing areas.** AutoCAD writes a see-through area as a picture of one colour with a mask. Those pictures were left out: what cameras see was missing. They become areas with their shape. Areas with a pattern or a gradient get the mean colour that is seen there; the window says how many.
 - **Lettering.** AutoCAD plots TrueType letters as outlines and lays the same words unseen over them. Both came in, one over the other. Now the words come in once, as a text that can be edited, with their size, width, colour and kind of letter; where the file does not say which letters they are, the outlines stay. Words that nobody sees on the sheet stay out.
 - **SHX letters in several rows** became one giant row, and some texts stood upside down or were turned the wrong way. Each row is a text of its own now, as it is read on the sheet.
@@ -40,7 +41,7 @@ What was wrong, and what is put right:
 ### 2. The scale (162, 164, 166)
 - **Said plainly.** Where a sheet names no scale, or "not to scale", the window says so in its first words and offers to measure a length. What the doors suggest is named as a guess and never chosen by itself.
 - **Doors are doors.** An arc counts only with a leaf that stands on its hinge. What a camera sees (two sides and an arc), the corner of a road and the like do not.
-- **A length on the page itself.** "Measure" opens the page large: two fingers zoom, one moves, and it is drawn sharp again where one stops. Two taps go to the ends of the lines next to them, one types the metres, and the window says the scale, how large the sheet is and how wide its doors come out. A usual scale within 0.7% is offered, never taken in silence.
+- **A length on the page itself.** "Measure" opens the page large: two fingers zoom, one moves, and it is drawn sharp again where one stops. Two taps go to the ends of the lines next to them, one types the metres, and the window says the scale, how large the sheet is and how wide its doors come out. A finger covers both sides of a wall when the whole sheet is in sight, so a glass shows each point five times larger, and a point that is dragged moves slower than the finger. A usual scale within 0.7% is offered with its box ticked, one within 2% with its box empty and the advice to look at the points.
 - **One length for all sheets of one plan.** Offices put a plan on several sheets, one for each system, and often each at another size. The app lays their longest lines over each other, sees which show one plan and how much larger each is, and after a question gives each its own scale. The same when a scale is set on a drawing later.
 - A scale that is written on a sheet but would make its doors half as wide as doors are is not taken for sure: a sheet of A1 printed on A3 still says what it said. The list says so and offers to measure.
 - A scale bar is read. Calibrating a drawing also goes to the ends of the lines now.
@@ -65,7 +66,7 @@ Nothing by itself: a PDF plan imported before v388 keeps the look it had, and co
 - Usual scales: ISO 5455 (1:2, 1:5, 1:10, 1:20, 1:50, 1:100 and so on), and those in common use between them, such as 1:25, 1:75, 1:125, 1:150 and 1:250. They are only offered, when a measured scale is next to one.
 
 ### Checks
-- `tests/checks-v388.cjs`, 32 checks.
+- `tests/checks-v388.cjs`, 34 checks.
 - `tests/browser-test.mjs`: a file of four sheets at 402 px: names and pictures, three chosen, two fingers, two taps on a wall, the question, three drawings; then the plan against the page of pdf.js, and its walls.
 - Changed because the way through the window changed: in `tests/browser-test.mjs` the two pages that become floors (v385) and the file of fourteen pages (v387) are chosen from their pictures; the v387 check now looks at both windows. `tests/checks-v385.cjs`: the mark that the part is whole stands in the new last file. What they ask for is the same.
 - `tests/tools/tap-through.js` and `pictures.js`: the pages, the list, a page seen closely, a length on it, what was made.

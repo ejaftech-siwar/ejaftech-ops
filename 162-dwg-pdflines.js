@@ -94,11 +94,13 @@ function _pdlRule(V){
 // v388: a program that plots a see-through area often writes it as a picture of one colour, with a mask that gives its shape (AutoCAD does, for
 // every hatch with a transparency). Such a picture becomes the area it stands for.
 // o: {w, h, at: point number -> [red, green, blue, cover 0 to 255]}. Gives {c, a, V: its outlines in points of the picture}, {none: 1} where nothing of it can be seen, or null for a real picture.
-function _pdlFlat(o){
-  const N = o.w * o.h, st = Math.max(1, Math.floor(N / 24000)), K = new Map(); let seen = 0, n = 0;
-  for(let i = 0; i < N; i += st){ n++; const p = o.at(i); if(p[3] < 8) continue; seen++; const k = (p[0] >> 4) << 12 | (p[1] >> 4) << 8 | (p[2] >> 4) << 4 | p[3] >> 4, q = K.get(k); if(q){ q.n++; for(let z = 0; z < 4; z++) q.s[z] += p[z]; } else K.set(k, {n:1, s:p.slice(0, 4)}); }
+// A scan is one colour as well, nearly: its paper. So what covers all of its frame has to be of that colour everywhere; and a large stencil (big: the part
+// of the page it takes) whose shape is many outlines or thin strokes is a scan in black and white: its ink is the shape.
+function _pdlFlat(o, big){
+  const N = o.w * o.h, st = Math.max(1, Math.floor(N / 24000)), K = new Map(); let seen = 0, n = 0, full = 0;
+  for(let i = 0; i < N; i += st){ n++; const p = o.at(i); if(p[3] < 8) continue; seen++; if(p[3] > 249) full++; const k = (p[0] >> 4) << 12 | (p[1] >> 4) << 8 | (p[2] >> 4) << 4 | p[3] >> 4, q = K.get(k); if(q){ q.n++; for(let z = 0; z < 4; z++) q.s[z] += p[z]; } else K.set(k, {n:1, s:p.slice(0, 4)}); }
   if(seen < 0.0005 * n || !seen) return {none:1}; const top = [...K.values()].sort((a, b) => b.n - a.n)[0], C = top.s.map(v => v / top.n), like = p => Math.abs(p[0] - C[0]) < 26 && Math.abs(p[1] - C[1]) < 26 && Math.abs(p[2] - C[2]) < 26 && Math.abs(p[3] - C[3]) < 22; let ok = 0;
-  for(let i = 0; i < N; i += st){ const p = o.at(i); if(p[3] >= 8 && like(p)) ok++; } const rim = 3 * (o.w + o.h) / N; if(ok < seen * Math.max(0.6, 0.94 - rim)) return null;
+  for(let i = 0; i < N; i += st){ const p = o.at(i); if(p[3] >= 8 && like(p)) ok++; } const rim = 3 * (o.w + o.h) / N; if(ok < seen * (full === n ? 0.9995 : Math.max(0.6, 0.94 - rim))) return null;
   const f = Math.max(1, Math.ceil(Math.sqrt(N / 1.5e6))), w = Math.floor(o.w / f), h = Math.floor(o.h / f); if(w < 1 || h < 1) return null; const W = w + 2, M = new Uint8Array(W * (h + 2)), half = C[3] / 2;
   for(let y = 0; y < h; y++) for(let x = 0; x < w; x++) if(o.at((y * f + (f >> 1)) * o.w + x * f + (f >> 1))[3] > half) M[(y + 1) * W + x + 1] = 1;
   // round every area along the sides of its points, the area on the right hand
@@ -113,7 +115,8 @@ function _pdlFlat(o){
     } while((X !== x || Y !== y || d !== 0) && ++go < 4e6);
     if(v.length >= 8) V.push(v);
   }
-  const A = V.map(v => Math.abs(_pdlArea(v))), big = Math.max(0, ...A); return {c:Math.round(C[0]) << 16 | Math.round(C[1]) << 8 | Math.round(C[2]), a:C[3] / 255, V:V.filter((v, i) => A[i] >= Math.min(6, big) && A[i] > big / 4000).map(v => _pdlThin(v, 0.8).map(q => q * f))};
+  const A = V.map(v => Math.abs(_pdlArea(v))); if(big > 0.15 && C[3] > 249 && full < n && (V.length > 60 || 4 * Math.abs(V.reduce((a, v) => a + _pdlArea(v), 0)) / V.reduce((a, v) => a + v.length, 0) < 0.004 * Math.max(w, h))) return null;
+  const most = A.reduce((a, b) => Math.max(a, b), 0); return {c:Math.round(C[0]) << 16 | Math.round(C[1]) << 8 | Math.round(C[2]), a:C[3] / 255, V:V.filter((v, i) => A[i] >= Math.min(6, most) && A[i] > most / 4000).map(v => _pdlThin(v, 0.8).map(q => q * f))};
 }
 // An outline with no more points than keep it within e of where it was (Douglas and Peucker).
 function _pdlThin(v, e){
@@ -256,7 +259,7 @@ async function pdlPage(lib, pdf, no, say){
   // v388: the pictures: one of a single colour is an area
   const held = id => new Promise(r => { let d = 0; const end = v => { if(!d){ d = 1; clearTimeout(t); r(v); } }, t = setTimeout(() => end(null), 5000); try{ (/^g_/.test(id) ? page.commonObjs : page.objs).get(id, end); }catch(e){ end(null); } });
   for(let i = 0; i < pend.length; i++){
-    const p = pend[i], g = p.g; let F = null; if(p.I.w * p.I.h < 2.2e7) try{ const o = _pdlPts(typeof p.src === "string" ? await held(p.src) : p.src); if(o){ if(p.mask){ const at = o.at, fc = g.c; o.at = o.bit ? i => [fc >> 16, fc >> 8 & 255, fc & 255, at(i)[0] ? 0 : 255] : i => [fc >> 16, fc >> 8 & 255, fc & 255, at(i)[3]]; } F = _pdlFlat(o); } }catch(e){ F = null; }
+    const p = pend[i], g = p.g; let F = null; if(p.I.w * p.I.h < 2.2e7) try{ const o = _pdlPts(typeof p.src === "string" ? await held(p.src) : p.src); if(o){ if(p.mask){ const at = o.at, fc = g.c; o.at = o.bit ? i => [fc >> 16, fc >> 8 & 255, fc & 255, at(i)[0] ? 0 : 255] : i => [fc >> 16, fc >> 8 & 255, fc & 255, at(i)[3]]; } F = _pdlFlat(o, (p.I.b[2] - p.I.b[0]) * (p.I.b[3] - p.I.b[1]) / (D.w * D.h || 1)); } }catch(e){ F = null; }
     if(F && F.V && F.V.length){ const q = p.q, w = p.I.w, h = p.I.h; g.V = F.V.map(v => { const u = new Array(v.length); for(let k = 0; k < v.length; k += 2){ const x = v[k] / w, y = 1 - v[k + 1] / h; u[k] = q[0] * x + q[2] * y + q[4]; u[k + 1] = q[1] * x + q[3] * y + q[5]; } return clipLoop(u, p.C); }).filter(v => v.length >= 6); g.c = F.c; g.a *= F.a; g.im = 1; if(!g.V.length) g.V = null; } else if(!F || !F.none) D.I.push(p.I);
     if(i % 4 === 3) await new Promise(r => setTimeout(r, 0));
   }
