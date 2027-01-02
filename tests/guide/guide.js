@@ -109,4 +109,27 @@ if(ARG==='walk'){
     mwPanel();await wait(()=>_dw3.mw&&_dw3.mw.me&&_dw3.mw.me.fg,60000);await zzz(1200);await pic('k-me');for(const q of MP_TAB){const k=Array.isArray(q)?q[0]:q;try{mpTab(k);await zzz(1500);await pic('k-me-'+k)}catch(e){bad('me '+k,e)}}});
   await three('mv',[GD.office({nb:0,nf:1})[0]],async d=>{dwMvOpen();await zzz(900);await pic('k-film');shut()});
 }
+if(ARG==='pf'){
+  ready();
+  const mk=(tab)=>{const G=[],ln=(x,y,a,b)=>G.push({k:0,v:[x,y,a,b],z:0,c:0,w:.5,d:null,l:-1,cv:0}),W2=(x,y,a,b)=>{const h=x===a;ln(x,y,a,b);ln(x+(h?2.5:0),y+(h?0:2.5),a+(h?2.5:0),b+(h?0:2.5))};
+   for(const x of [60,120,180,240,300])W2(x,80,x,142);for(const x of [60,105,160,230,300])W2(x,160,x,222);W2(60,80,302,80);W2(60,140,302,140);W2(60,160,302,160);W2(60,220,302,220);
+   const say=[['OFFICE 1',72,112],['OFFICE 2',132,112],['OFFICE 3',192,112],['MEETING',252,112],['CORRIDOR',160,148],['STORE',70,192],['SERVER',118,192],['LOUNGE',180,192],['RECEPTION',246,192]];
+   const R=_pdlTidy({w:420,h:297,G,T:say.map(t=>({s:t[0],x:t[1],y:t[2],h:4,r:0,w:t[0].length*3,c:0,l:-1,hid:0})).concat([{s:'SCALE 1:100',x:350,y:20,h:3,r:0,w:30,c:0,l:-1,hid:0}]),L:[],I:[],N:[]},{});
+   const ink=(g,s,no)=>{const Y=y=>(297-y)*s;g.save();g.strokeStyle='#8892a0';g.lineWidth=.5*s;g.strokeRect(8*s,8*s,404*s,281*s);g.strokeRect(340*s,8*s,72*s,281*s);
+     g.strokeStyle='#1f2937';g.lineWidth=.8*s;g.beginPath();G.forEach(q=>{g.moveTo(q.v[0]*s,Y(q.v[1]));g.lineTo(q.v[2]*s,Y(q.v[3]))});g.stroke();
+     g.fillStyle='#374151';g.font=(5*s)+'px Inter,Arial,sans-serif';say.forEach(t=>g.fillText(t[0],t[1]*s,Y(t[2])));g.font='600 '+(6*s)+'px Inter,Arial,sans-serif';g.fillText(['','ARCHITECTURE','CCTV','LIGHTING','POWER'][no]||'',346*s,Y(22));
+     if(no===2)[[66,86,45],[298,86,135],[66,216,-45],[298,216,-135]].forEach(c=>{const a=-c[2]*Math.PI/180,x=c[0]*s,y=Y(c[1]);g.fillStyle='rgba(245,158,11,.35)';g.beginPath();g.moveTo(x,y);g.arc(x,y,48*s,a-.6,a+.6);g.fill();g.fillStyle='#b45309';g.beginPath();g.arc(x,y,3*s,0,7);g.fill()});
+     if(no===3)for(let i=0;i<8;i++)for(const y of [95,125,150,175,205]){g.strokeStyle='#ca8a04';g.strokeRect((74+i*30)*s,Y(y),9*s,4*s)}
+     if(no===4)for(let i=0;i<8;i++)for(const y of [84,138,164,216]){g.fillStyle='#b91c1c';g.beginPath();g.arc((72+i*30)*s,Y(y),2*s,0,7);g.fill()}
+     g.restore()};
+   const th=no=>{const c=document.createElement('canvas');c.width=1000;c.height=707;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1000,707);ink(x,1000/420,no);return c.toDataURL('image/jpeg',.85)};
+   const TH=new Map([1,2,3,4].map(n=>[n,th(n)])),page=no=>({getViewport:({scale})=>({width:1190.55*scale,height:841.89*scale,rotation:0,transform:[scale,0,0,-scale,0,841.89*scale]}),render:({canvasContext:g,viewport:v})=>{ink(g,v.width/420,no);return {promise:Promise.resolve()}},cleanup(){}});
+   const nm=['Ground floor: architecture','Ground floor: CCTV','Ground floor: lighting','Ground floor: power'],pg=no=>({no,k:'lines',n:G.length,share:0,px:0,w:420,h:297,left:{},R,S:_pdlScale(R),cnt:R.E.length,txt:say.length,off:null,pic:TH.get(no)}),many=tab!=='one';
+   window._dwImp={did:_dwE.id,name:'Ground floor.pdf',file:null,fp:'',names:many?nm.map((f,i)=>({full:f,sh:String(i+1)})):[],th:TH,pick:many?new Set([1,2,4]):undefined,way:'own',pdf:{numPages:4,getPage:async n=>page(n||1)},n:many?4:1,no:1,pg:new Map([1,2,3,4].map(n=>[n,pg(n)])),many:null,N:0,own:'',texts:true,col:'color',res:3072,str:true,how:'lines'};
+   if(tab==='grid')return dwPdPages();if(tab==='list'){[2,4].forEach(n=>_dwImp.pg.get(n).S=[]);return dwPdList()}
+   if(tab==='ms'){_dwImp.vw='list';dwPdLook(1,1);_dwImp.view.pts=[[60,81,1],[302,81,1]];_dwImp.view.txt='24.2';return dwPdMsDraw()}
+   if(tab==='made')return dwPdMade(_dwImp,[{no:1,id:_dwE.id,t:nm[0],no2:'DWG-1',N:100,note:''},{no:2,id:_dwE.id,t:nm[1],no2:'DWG-2',N:100,note:''},{no:4,id:_dwE.id,t:nm[3],no2:'DWG-3',N:0,note:''}],[]);
+   dwSheet('<div id="dwPd"></div>',{sticky:true,wide:true});dwPdDraw()};
+  await go('pf',async()=>{await open([__mk({id:'pd',title:'Imported plan',project:'River Mall'})]);mk('one');await zzz(600);await long('f-pdf',4);mk('grid');await zzz(700);await long('f-pages',2);mk('list');await zzz(400);await long('f-list',2);mk('ms');await zzz(1200);await pic('f-length');mk('made');await zzz(400);await pic('f-made');window._dwImp=null;dwSheetClose()});
+}
 return out;
