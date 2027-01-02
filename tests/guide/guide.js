@@ -76,6 +76,34 @@ if(ARG==='3dg'){
 if(ARG==='pan'){
   ready();const D=GD.lab();await three('pan',[D],async d=>{dwWalkOn();await zzz(800);for(const it of d.items)await go('pan '+it.k,async()=>{dsPnOpen('I:'+it.id);await zzz(500);if(!document.getElementById('dsPnl')){dsPnOpen(it.id);await zzz(300)}if(document.getElementById('dsPnl')){await pic('p-'+it.k,null,document.getElementById('dsPnl'));dsPnShut()}else bad(it.k,'no panel')})});
 }
+const site=()=>{const d=GD.office({nb:0,nf:1})[0];dwSurrItems(d,{side:'b',gap:16,n:2,bays:'',grd:7,trees:'palm',fence:'mesh',cp:true,cars:true,grass:true,lights:true}).forEach((q,i)=>d.items.push({id:'su'+i,k:q.k,x:q.x,y:q.y,a:q.a,tag:'',p:GD.prop(q.k,q.p)}));d.rooms.forEach(r=>{delete r.cl});return d};
+const nolab=()=>{try{if(_dw3.opt.lab)dw3dOpt('lab')}catch(e){}};
+if(ARG==='r1'){
+  ready();await three('site',[site()],async d=>{await roofOff();await zzz(2500);await pic('v-site2');dvTime('sunset');await zzz(2500);await pic('v-site2-sunset');dvTime('night');await zzz(3000);await pic('v-site2-night');dvLook('line');await zzz(1500);await pic('v-site2-line');dvLook('white');await zzz(1500);await pic('v-site2-white');dvLook('xray');await zzz(1500);await pic('v-site2-xray')});
+}
+if(ARG==='r2'){
+  ready();await go('eye',async()=>{const d=site();await open([d]);const c=d.items.filter(i=>i.k==='cam_bullet')[0];dwEyeOpen(c.id);await wait(()=>document.getElementById('eyeCv')&&typeof _eye!=='undefined'&&_eye&&_eye.it,60000);await zzz(5000);await pic('e-eye2');shut()});
+  await three('mv',[site()],async d=>{dwMvOpen();await zzz(1500);await pic('k-film');shut()});
+  await three('mo',[GD.module()],async()=>{await zzz(2500);await pic('k-module')});
+}
+if(ARG==='r3'){
+  ready();await three('me',[GD.office({nb:0,nf:1})[0]],async d=>{await roofOff();const r=d.rooms.find(q=>/Entrance|Lobby/i.test(q.name||q.nm||''))||d.rooms[3];await inRoom(d,r,0);try{const S=_dw3;if(!S.mw.me)mwMake(S);S.mw.c=meCfg(Object.assign({},S.mw.c,{vest:'safe',vestC:'yellow',hair:'short',hairC:'brown',beard:'none',gl:'none',hat:'helmet',skin:'medium'}));mwMake(S)}catch(e){bad('cfg',e)}mwView('full');await zzz(2500);await pic('k-person');mwPanel();await wait(()=>_dw3.mw&&_dw3.mw.me&&_dw3.mw.me.fg,60000);await zzz(1500);mpTab('cloth');await zzz(1500);await pic('k-person-panel')});
+}
+if(ARG==='r4'){
+  ready();const S=GD.suite(2,1);S[0].rooms.forEach(r=>{delete r.cl});await three('fire',S,async d=>{await roofOff();const dc=d.rooms.find(r=>r.use==='dc'),c=GD.box(dwRoomInfo(d).get(dc.id).poly);await at(c[0]+.7,c[3]-.7,-90);await pic('v-dc-side');await tap(/^Systems$/);await tap(/Smoke, fire, water/);await zzz(500);const f=[...document.querySelectorAll('#dsPnl button')].find(b=>/^Open fire/.test(b.textContent.trim()));if(f)f.click();await zzz(500);dsPnShut();for(let i=0;i<60;i++)await zzz(200);await pic('v-dc-fire');const q=d.items.find(i=>i.k==='sup_pnl');if(q){dsPnOpen('I:'+q.id);await zzz(700);await pic('v-dc-fire-panel');dsPnShut()}for(let i=0;i<120;i++)await zzz(200);await pic('v-dc-gas')});
+}
+if(ARG==='r5'){
+  ready();const F=GD.office();await open([F[0]]);const d=_dwE.d;
+  const zoom=(x,y,px,fy)=>{const E=_dwE,o=dwOrigin(d),[W,H]=dwEdSize();E.s=px;E.tx=W/2-E.s*(x-o[0]);E.ty=H*(fy||.5)+E.s*(y-o[1]);dwEdApplyView()};
+  const P=async(n,t,q,x,y,px,sc)=>{sel(t,q);zoom(x,y,px,.2);const p=document.getElementById('dwPanel');if(p)p.scrollTop=sc||0;await zzz(350);await pic(n)};
+  const mid=r=>{const b=GD.box(dwRoomInfo(d).get(r.id).poly);return [(b[0]+b[2])/2,(b[1]+b[3])/2]},R=re=>d.rooms.find(q=>re.test(q.name||q.nm||''));
+  await go('zoom',async()=>{const s=R(/Server/i),m=mid(s);zoom(m[0],m[1],38);await zzz(600);await pic('z-server');const l=R(/lobby/i),q=mid(l);zoom(q[0],q[1],38);await zzz(600);await pic('z-lobby');zoom(18,9,20);await zzz(600);await pic('z-half')});
+  await go('pan',async()=>{const k=(k,i)=>d.items.filter(i=>i.k===k)[i||0];const c=k('cam_dome',3),dr=k('acs_door'),rk=k('dc_rack'),sm=k('fa_smoke',4),dp=k('net_dp',3);
+    await P('z-cam','item',c.id,c.x,c.y,30);await P('z-cam-2','item',c.id,c.x,c.y,30,420);await P('z-door','item',dr.id,dr.x,dr.y,45,380);if(rk)await P('z-rack','item',rk.id,rk.x,rk.y,55,420);await P('z-smoke','item',sm.id,sm.x,sm.y,30,330);await P('z-point','item',dp.id,dp.x,dp.y,45,420);
+    const r=R(/Meeting/i),m=mid(r);await P('z-room','room',r.id,m[0],m[1],26);await P('z-room-2','room',r.id,m[0],m[1],26,420);const w=d.walls.find(w=>!/sep/.test(w.t||w.k||''));await P('z-wall','wall',w.id,w.x1!=null?(w.x1+w.x2)/2:m[0],w.y1!=null?(w.y1+w.y2)/2:m[1],30);const op=d.opens.find(o=>/single|door/.test(o.k||o.t||''))||d.opens[1];await P('z-open','open',op.id,m[0],m[1],30);const cb=d.cables[2];await P('z-cable','cable',cb.id,cb.pts[0],cb.pts[1],24);await P('z-cable-2','cable',cb.id,cb.pts[0],cb.pts[1],24,420)});
+  await go('mode',async()=>{_dwE.sel=null;const m=mid(R(/Server/i));for(const [md,sy] of [['place','cctv'],['place','fa'],['cable'],['tray']]){dwSetMode(md);if(sy){_dwE.palSys=sy;dwEdPanel()}zoom(m[0],m[1],34,sy?.22:.5);await zzz(350);await pic('z-m-'+md+(sy?'-'+sy:''))}dwSetMode('select');dwTbSwitch();for(const md of ['wall','door','room','obj']){dwSetMode(md);zoom(m[0],m[1],30,.25);await zzz(350);await pic('z-b-'+md)}dwSetMode('select');dwTbSwitch()});
+  await go('doc',async()=>{dwClose();await zzz(300);await tab('HR Report','admin');exportPDF();await zzz(15000);await pic('a-doc2')});
+}
 if(ARG==='walk'){
   ready();await three('wk',GD.suite(2,1),async d=>{const bar=()=>document.getElementById('dw3bar').innerText.replace(/\n/g,' ¦ ');const T=()=>[...document.querySelectorAll('.v3-tabs button,.dw3-tabs button,#dw3tabs button')];for(const n of ['Show','Section']){const b=T().find(b=>b.textContent.trim()===n);if(b){b.click();await zzz(400);await say('GBAR '+n+' => '+bar())}}await roofOff();await pic('k-3d');const r=d.rooms.find(q=>q.use==='dc');await inRoom(d,r,0);for(const n of ['Rooms','Me']){const b=T().find(b=>b.textContent.trim()===n);if(b){b.click();await zzz(600);await say('WB '+n+' => '+bar());await pic('k-bar-'+n)}}
     mwPanel();await wait(()=>_dw3.mw&&_dw3.mw.me&&_dw3.mw.me.fg,60000);await zzz(1200);await pic('k-me');for(const q of MP_TAB){const k=Array.isArray(q)?q[0]:q;try{mpTab(k);await zzz(1500);await pic('k-me-'+k)}catch(e){bad('me '+k,e)}}});

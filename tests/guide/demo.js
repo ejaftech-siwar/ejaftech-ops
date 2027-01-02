@@ -6,8 +6,8 @@ window.GD=(()=>{
     o=Object.assign({nf:3,nb:1,rf:true,L:36,W:18},o||{});
     const R=dwTplFloors({ty:'off',L:o.L,W:o.W,nf:o.nf,nb:o.nb,rf:o.rf}),F=_dwTpDocs(R,{nm:'Sample Tower',no:'ST-E',paper:'A1',project:'Sample Tower'});
     F.forEach(d=>{_dwDefaults(d);delete d._ok;d.client='Sample Client';d.rev='B';d.revs=[{r:'A',d:'2026-10-05',by:'Design office',desc:'Issued for review',app:'Engineering manager'},{r:'B',d:'2026-11-12',by:'Design office',desc:'Issued for construction',app:'Engineering manager'}]});
-    F.forEach(d=>{if(/RF|B\d/.test(d.bld.lb))return;elv(d,d.bld.lb==='GF')});
-    F.sort((a,b)=>(b.bld.lb==='GF')-(a.bld.lb==='GF'));
+    F.forEach(d=>{const lb=d.bld?d.bld.lb:'GF';if(/RF|B\d/.test(lb))return;elv(d,lb==='GF')});
+    F.sort((a,b)=>((b.bld||{}).lb==='GF')-((a.bld||{}).lb==='GF'));
     return F;
   }
   function box(P){const X=P.filter((v,i)=>!(i%2)),Y=P.filter((v,i)=>i%2);return [Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]}
