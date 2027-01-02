@@ -16,14 +16,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {part: app1, W: 402, H: 874, DPR: 2}
-          - {part: app2, W: 402, H: 874, DPR: 2}
-          - {part: dr1, W: 402, H: 874, DPR: 2}
-          - {part: dr2, W: 402, H: 874, DPR: 2}
-          - {part: wide, W: 1280, H: 800, DPR: 1.5}
-          - {part: 3da, W: 1280, H: 800, DPR: 1}
-          - {part: 3db, W: 1280, H: 800, DPR: 1}
-          - {part: 3dc, W: 1280, H: 800, DPR: 1}
+          - {part: app3, W: 402, H: 874, DPR: 2}
+          - {part: dr3, W: 402, H: 874, DPR: 2}
+          - {part: dr4, W: 402, H: 874, DPR: 2}
+          - {part: dr5, W: 402, H: 874, DPR: 2}
+          - {part: 3de, W: 1280, H: 800, DPR: 1}
+          - {part: 3df, W: 1280, H: 800, DPR: 1}
+          - {part: 3dg, W: 1280, H: 800, DPR: 1}
           - {part: pan, W: 402, H: 874, DPR: 1.5}
           - {part: walk, W: 402, H: 874, DPR: 1.5}
     steps:
