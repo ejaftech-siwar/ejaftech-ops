@@ -1378,7 +1378,7 @@ function _dwTapRun(g){
       if(dbl && E.tmp && E.tmp.pts.length >= 4){ E.tmp = null; dwEdRenderTmp(); dwEdModeHint(); return; }
       dwAddTmpPoint("measure", w); break;
     case "cal":
-      dwAddTmpPoint("cal", w, true);
+      dwAddTmpPoint("cal", typeof dwPdCalAt === "function" ? dwPdCalAt(w) : w, true);      // v388: to the end of a line of the plan next to it
       if(E.tmp && E.tmp.pts.length >= 4) dwCalibrateAsk();
       break;
     case "text": dwAddNote(w); break;
@@ -1550,8 +1550,9 @@ async function dwCalibrateAsk(){
   if(!(L > 0)){ E.tmp = null; dwEdRenderTmp(); return toast("Pick two different points"); }
   const v = await uiPrompt("Real distance between the two points, in metres", "", {title:"Calibrate the scale", okText:"Set scale", placeholder:"e.g. 6.5"});
   if(!_dwE) return;
-  const m = parseFloat(_digitsAscii(v || "").replace(",", "."));      // v342: a distance typed in Arabic digits was dropped without a word
+  let m = parseFloat(_digitsAscii(v || "").replace(",", "."));      // v342: a distance typed in Arabic digits was dropped without a word
   if(!(m > 0)){ E.tmp = null; dwEdRenderTmp(); dwEdModeHint(); if(String(v || "").trim()) toast("The distance was not a number, so the scale is unchanged"); return; }
+  if(typeof dwPdCalM === "function" && E.d.bg && E.d.bg.pdf){ m = await dwPdCalM(E, L, m); if(_dwE !== E) return; }      // v388: a page of a PDF: a usual scale very close to it
   dwEdBegin();
   E.d.upm = L / m;
   E.d.cal = {pts:p.slice(0, 4), m};
@@ -1561,6 +1562,7 @@ async function dwCalibrateAsk(){
   dwSetMode("select");
   dwEdRenderAll();
   saveToast(`Scale set — 1 m = ${dwRound(L / m, 3)} drawing units`);
+  if(typeof dwPdCalDone === "function"){ await dwPdCalDone(E); if(_dwE !== E) return; }      // v388: and other pages that show the same plan
   if(E.d.bg && (E.d.bg.pdf || E.d.bg.scan) && typeof dwPdOfferW === "function") dwPdOfferW();      // v385: now its walls can be read
 }
 

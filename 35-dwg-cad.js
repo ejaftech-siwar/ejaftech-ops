@@ -671,6 +671,7 @@ function dwCadEncode(m, keep, org, ext){
   Object.keys(m.styles || {}).forEach(n => { ST[n] = m.styles[n]; });
   const h = m.hdr || {};
   const out = {v:2, o:org, ext, ins:h.ins || m.ins || 0, ver:h.ver || m.ver || "", lts:h.lts || m.lts || 1, L, LT, ST, B, E};
+  if(m.pl > 0) out.pl = m.pl;                                             // v388: a page of a PDF: drawn as it was plotted (39)
   if(m.so) out.so = 1;                                                    // v350: its objects stand in the order they lie over each other
   return out;
 }
@@ -679,7 +680,7 @@ function dwCadDecode(enc){
   const un = e => { e.l = names[e.l] != null ? names[e.l] : "0"; return e; };
   const blocks = {};
   Object.keys(enc.B || {}).forEach(n => { const b = enc.B[n]; blocks[n] = {bx:b[0], by:b[1], f:b[2], e:b[3].map(un)}; if(b[4]) blocks[n].on = b[4]; });
-  return {v:2, o:enc.o, ext:enc.ext, ins:enc.ins || 0, ver:enc.ver || "", lts:enc.lts || 1, so:enc.so ? 1 : 0,
+  return {v:2, o:enc.o, ext:enc.ext, ins:enc.ins || 0, ver:enc.ver || "", lts:enc.lts || 1, so:enc.so ? 1 : 0, pl:enc.pl || 0,
     layers:enc.L.map(l => ({n:l[0], c:l[1], on:!(l[2] & 1), lock:!!(l[2] & 4), lt:l[3] || "", tc:l[4] || 0})),
     ltypes:enc.LT || {}, styles:enc.ST || {}, blocks, ents:enc.E.map(un)};
 }
@@ -695,7 +696,7 @@ function dwCadBake(base, cad){
   };
   const blocks = {};
   Object.keys(base.blocks).forEach(n => { const b = base.blocks[n]; blocks[n] = {bx:b.bx, by:b.by, f:b.f, e:b.e.map(e => renAt(ren(e)))}; if(b.on) blocks[n].on = b.on; });
-  return {o:base.o, ext:base.ext, ins:base.ins, ver:base.ver, lts:base.lts, so:base.so ? 1 : 0,
+  return {o:base.o, ext:base.ext, ins:base.ins, ver:base.ver, lts:base.lts, so:base.so ? 1 : 0, pl:base.pl || 0,
     layers:lay.map(l => ({n:l.n, c:l.c, on:l.on, lock:l.lock, lt:l.lt, tc:l.tc || 0})), ltypes:base.ltypes, styles:base.styles, blocks, ents:V.ents.map(e => renAt(ren(e)))};
 }
 
@@ -743,26 +744,26 @@ function dwCadLayers(base, cad){
 }
 
 // ── Geometry ─────────────────────────────────────────────────────────────────
-function _dwCArc(cx, cy, r, a0, a1, out){
+function _dwCArc(cx, cy, r, a0, a1, out, pl){
   let sw = a1 - a0;
   while(sw <= 0) sw += 360;
-  const n = Math.max(2, Math.ceil(sw / 7.5));
+  const n = Math.max(2, Math.ceil(sw / (pl > 0 ? Math.max(1.2, Math.min(7.5, 2 * Math.acos(Math.max(0, 1 - 0.03 * pl / r)) * 180 / Math.PI)) : 7.5)));      // v388: of a plotted page, within three hundredths of a millimetre on the paper
   for(let x = 0; x <= n; x++){ const a = (a0 + sw * x / n) * Math.PI / 180; out.push(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
   return out;
 }
-function _dwCBulge(x1, y1, x2, y2, b, out){
+function _dwCBulge(x1, y1, x2, y2, b, out, pl){
   if(!b || Math.abs(b) < 1e-9){ out.push(x2, y2); return; }
   const th = 4 * Math.atan(b), dx = x2 - x1, dy = y2 - y1, c = Math.hypot(dx, dy);
   if(c < 1e-12){ out.push(x2, y2); return; }
   const rad = c / (2 * Math.sin(th / 2)), h = rad * Math.cos(th / 2);
   const cx = (x1 + x2) / 2 - dy / c * h, cy = (y1 + y2) / 2 + dx / c * h;
-  const a1 = Math.atan2(y1 - cy, x1 - cx), n = Math.max(2, Math.ceil(Math.abs(th) / (Math.PI / 24))), R = Math.abs(rad);
+  const a1 = Math.atan2(y1 - cy, x1 - cx), R = Math.abs(rad), n = Math.max(2, Math.ceil(Math.abs(th) / (pl > 0 ? Math.max(0.021, Math.min(Math.PI / 24, 2 * Math.acos(Math.max(0, 1 - 0.03 * pl / R)))) : Math.PI / 24)));
   for(let x = 1; x <= n; x++){ const a = a1 + th * x / n; out.push(cx + R * Math.cos(a), cy + R * Math.sin(a)); }
 }
-function _dwCPline(v, b, z){
+function _dwCPline(v, b, z, pl){
   const n = v.length / 2, pts = [v[0], v[1]];
-  for(let j = 0; j + 1 < n; j++) _dwCBulge(v[2 * j], v[2 * j + 1], v[2 * j + 2], v[2 * j + 3], b ? b[j] : 0, pts);
-  if(z && b && b[n - 1]){ _dwCBulge(v[2 * n - 2], v[2 * n - 1], v[0], v[1], b[n - 1], pts); pts.length -= 2; }
+  for(let j = 0; j + 1 < n; j++) _dwCBulge(v[2 * j], v[2 * j + 1], v[2 * j + 2], v[2 * j + 3], b ? b[j] : 0, pts, pl);
+  if(z && b && b[n - 1]){ _dwCBulge(v[2 * n - 2], v[2 * n - 1], v[0], v[1], b[n - 1], pts, pl); pts.length -= 2; }
   return pts;
 }
 function _dwCDeBoor(deg, U, P, W, t){
@@ -937,9 +938,9 @@ function _dwCTessInto(e, base, P, X, M, stack, pl, pc){
   const pushT = t => { if(t && t.s && t.h > 0) X.push(Object.assign(_dwCRead(_dwCApplyT(M, t), mir), {l:lay, c:col})); };
   switch(e.t){
     case "L": push(e.p, 0); break;
-    case "P": push(_dwCPline(e.v, e.b, e.z), e.z); if((e.w || e.ww) && typeof _dwCxBand === "function") _dwCxBand(e, base, M, p => P.push({p, z:1, l:lay, c:col, f:1, w:1})); break;      // v350: as wide as in AutoCAD
-    case "C": { const p = _dwCArc(e.x, e.y, e.r, 0, 360, []); p.length -= 2; push(p, 1); break; }
-    case "A": push(_dwCArc(e.x, e.y, e.r, e.a0, e.a1, []), 0); break;
+    case "P": push(_dwCPline(e.v, e.b, e.z, base && base.pl), e.z); if((e.w || e.ww) && typeof _dwCxBand === "function") _dwCxBand(e, base, M, p => P.push({p, z:1, l:lay, c:col, f:1, w:1})); break;      // v350: as wide as in AutoCAD
+    case "C": { const p = _dwCArc(e.x, e.y, e.r, 0, 360, [], base && base.pl); p.length -= 2; push(p, 1); break; }
+    case "A": push(_dwCArc(e.x, e.y, e.r, e.a0, e.a1, [], base && base.pl), 0); break;
     case "E": { const q = _dwCEllipse(e); push(q.p, q.z); break; }
     case "S": push(_dwCSpline(e), (e.f & 1) === 1); break;
     case "T": pushT(_dwCText(e)); break;
@@ -994,10 +995,16 @@ function _dwCTessInto(e, base, P, X, M, stack, pl, pc){
 // The same shape the plain background has (layers of polylines and texts,
 // relative to its origin), so printing, exporting and snapping read it the
 // same way; plus the entities, for picking and editing.
+// v388: of a page of a PDF each shape also keeps how it was plotted: its own colour (tc), the width of its line on the paper (lw, in hundredths of
+// a millimetre), how much it covers (op) and its place among all of them (n). What was drawn or coloured here since then has none of its own colour.
+function _dwCPlot(q, e, c, L, n){
+  const tc = c != null && c !== e.c ? null : e.tc != null ? e.tc : e.c == null && L.tc ? L.tc : null; if(tc !== null) q.tc = tc; q.n = n; if(e.op > 0) q.op = e.op; if(e.mu) q.mu = 1; return q;
+}
+function _dwCPlotT(q, e, t, L, n){ _dwCPlot(q, e, t.c, L, n); if(e.t === "T"){ if(!e.al && !e.va){ q.x += e.x - t.x; q.y += e.y - t.y; q.r = e.r || 0; q.al = "l"; q.va = "b"; } if(e.tw > 0) q.w = e.tw * q.h * q.s.length; if(e.pf) q.pf = e.pf; } }
 function dwCadView(base, cad){
   const V = dwCadEnts(base, cad), lays = dwCadLayers(base, cad), o = base.o || [0, 0];
   const byK = new Map(), layers = [];
-  lays.forEach(l => { const L = {n:l.n, k:l.k, c:l.c, lock:l.lock, lt:l.lt, isNew:l.isNew, polys:[], texts:[], ents:0}; byK.set(l.k, L); layers.push(L); });
+  lays.forEach(l => { const L = {n:l.n, k:l.k, c:l.c, tc:l.tc || 0, lock:l.lock, lt:l.lt, isNew:l.isNew, polys:[], texts:[], ents:0}; byK.set(l.k, L); layers.push(L); });
   const getL = k => { let L = byK.get(k); if(!L){ L = {n:k, k, c:7, lock:false, lt:"", polys:[], texts:[], ents:0}; byK.set(k, L); layers.push(L); } return L; };
   const byId = new Map();
   // a point's cross is a small share of the drawing
@@ -1012,12 +1019,12 @@ function dwCadView(base, cad){
     for(const g of T.P){
       const L = getL(g.l || e.l), p = g.p, q = new Array(p.length);
       for(let i = 0; i < p.length; i += 2){ q[i] = p[i] - o[0]; q[i + 1] = p[i + 1] - o[1]; }
-      const pg = {z:g.z, p:q, c:g.c, id:e.id}; if(g.f) pg.f = g.f; if(g.w) pg.w = 1;
+      const pg = {z:g.z, p:q, c:g.c, id:e.id}; if(g.f) pg.f = g.f; if(g.w) pg.w = 1; if(base.pl){ _dwCPlot(pg, e, g.c, L, n); if(e.lw > 0 && !g.f) pg.lw = e.lw; }
       L.polys.push(pg);
     }
-    for(const t of T.X){ const L = getL(t.l || e.l); L.texts.push({x:t.x - o[0], y:t.y - o[1], h:t.h, r:t.r, al:t.al, va:t.va, s:t.s, c:t.c, id:e.id}); }
+    for(const t of T.X){ const L = getL(t.l || e.l), q = {x:t.x - o[0], y:t.y - o[1], h:t.h, r:t.r, al:t.al, va:t.va, s:t.s, c:t.c, id:e.id}; if(base.pl) _dwCPlotT(q, e, t, L, n); L.texts.push(q); }
   });
-  return {kind:"dxf", o, ext:base.ext, layers, cad:{base, ents:V.ents, src:V.src, byId, lays, bks:JSON.stringify((cad && cad.bk) || null), hd:HD, hk:_dwCxHk(cad), mk}};
+  return {kind:"dxf", o, ext:base.ext, layers, pl:base.pl || 0, cad:{base, ents:V.ents, src:V.src, byId, lays, bks:JSON.stringify((cad && cad.bk) || null), hd:HD, hk:_dwCxHk(cad), mk}};
 }
 
 // One view per base file and edit state, shared by the editor, printing and export.

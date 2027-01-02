@@ -19,6 +19,64 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v388 — 2027-01-02
+Built on v387. No new rule, no new APK. One new file of the app: `166-dwg-pdfpages.js`.
+
+### Why
+A PDF from a design office came in, but not as a professional would expect it: it did not look like the sheet, the app offered a scale that rested on camera symbols, and a file of many sheets could only come in one page at a time, or as the floors of one building. This is the second part of what v387 began.
+
+### 1. The plan looks like the sheet (162, 35, 39, 29)
+What was wrong, and what is put right:
+- **Colours.** Each colour became the nearest of AutoCAD's numbered ones. Now every line, area and text keeps its own.
+- **Line widths.** All lines were drawn with one. Now each is as wide as it was plotted and grows with the plan; far away it never gets thinner than can be seen.
+- **Areas.** All were drawn at 55% and together, so that two lying over each other cut a hole. Now each covers as much as on the sheet, and everything lies over each other in the order of the sheet: a white piece in a wall is a window again and not grey.
+- **Missing areas.** AutoCAD writes a see-through area as a picture of one colour with a mask. Those pictures were left out: what cameras see was missing. They become areas with their shape. Areas with a pattern or a gradient get the mean colour that is seen there; the window says how many.
+- **Lettering.** AutoCAD plots TrueType letters as outlines and lays the same words unseen over them. Both came in, one over the other. Now the words come in once, as a text that can be edited, with their size, width, colour and kind of letter; where the file does not say which letters they are, the outlines stay. Words that nobody sees on the sheet stay out.
+- **SHX letters in several rows** became one giant row, and some texts stood upside down or were turned the wrong way. Each row is a text of its own now, as it is read on the sheet.
+- **Solid areas** that a plotter wrote as hundreds of triangles are one area again, so filled walls are read as walls.
+- **Arcs** follow the sheet within 0.03 mm.
+- The same on what is **printed or exported** as PDF or SVG. In grey, pale stays pale and dark stays darker, so that devices stand out. A DXF knows only AutoCAD's numbered colours, and gets the nearest.
+
+### 2. The scale (162, 164, 166)
+- **Said plainly.** Where a sheet names no scale, or "not to scale", the window says so in its first words and offers to measure a length. What the doors suggest is named as a guess and never chosen by itself.
+- **Doors are doors.** An arc counts only with a leaf that stands on its hinge. What a camera sees (two sides and an arc), the corner of a road and the like do not.
+- **A length on the page itself.** "Measure" opens the page large: two fingers zoom, one moves, and it is drawn sharp again where one stops. Two taps go to the ends of the lines next to them, one types the metres, and the window says the scale, how large the sheet is and how wide its doors come out. A usual scale within 0.7% is offered, never taken in silence.
+- **One length for all sheets of one plan.** Offices put a plan on several sheets, one for each system, and often each at another size. The app lays their longest lines over each other, sees which show one plan and how much larger each is, and after a question gives each its own scale. The same when a scale is set on a drawing later.
+- A scale that is written on a sheet but would make its doors half as wide as doors are is not taken for sure: a sheet of A1 printed on A3 still says what it said. The list says so and offers to measure.
+- A scale bar is read. Calibrating a drawing also goes to the ends of the lines now.
+
+### 3. The pages (166, 80)
+- **Chosen by their pictures**, with the names the file gives them (bookmarks, page labels). A page that is in a drawing already says in which. Nothing is ticked by itself.
+- **Each page a drawing of its own** of the same project, with its own scale, layers and texts; the first goes onto the drawing one is in when that is empty. A single page that is chosen in a drawing with another page of the same file also gets a drawing of its own; it replaces that page only when one says so. At the end a list says what was made and which drawings still need a scale.
+- **Or the floors of one building**, as before, now with their own colours and widths; each floor has to have a scale first. What two sheets of one floor have in common comes in once.
+
+### What changes for drawings saved before v388
+Nothing by itself: a PDF plan imported before v388 keeps the look it had, and counts and prints as before. Import its page again for the new look: it goes exactly where it lay, and what was drawn stays.
+
+### What was tried
+- Sheets invented for it and written with the habits of AutoCAD's plotter (`tests/tools/plan-pdf.cjs`: `sheet`, `shop`, `park`): walls in triangles, white pieces over them, see-through areas as pictures, outlines with unseen words, a large site with cameras, tables and houses. All nine walls, six doors and five windows are read from both sheets of the plan, and one wall measured on the first gives 1:125 there and 1:150 on the second, which is how they were made.
+- The plan as the app draws it, and the PDF it exports, held against the page as a reader of PDFs draws it. What is left of a difference is the shape of letters.
+- Also with real sheets on the machine this was made on. Nothing of them is in this repository.
+
+**Where this comes from**
+- pdf.js 3.11.174 (Mozilla, Apache License 2.0), in the app since before. No new library.
+- ISO 32000-1, PDF 1.7: how a fill is filled (8.5.3.3), text that is not shown (9.3.6), masks of pictures (8.9.6, 11.6.5), patterns and gradients (8.7), page labels (12.4.2).
+- Widths of the letters of Times and Courier on exported sheets: the metrics Adobe publishes for the 14 standard fonts of PDF ("Core 14 AFM"), as Helvetica before.
+- Usual scales: ISO 5455 (1:2, 1:5, 1:10, 1:20, 1:50, 1:100 and so on), and those in common use between them, such as 1:25, 1:75, 1:125, 1:150 and 1:250. They are only offered, when a measured scale is next to one.
+
+### Checks
+- `tests/checks-v388.cjs`, 32 checks.
+- `tests/browser-test.mjs`: a file of four sheets at 402 px: names and pictures, three chosen, two fingers, two taps on a wall, the question, three drawings; then the plan against the page of pdf.js, and its walls.
+- Changed because the way through the window changed: in `tests/browser-test.mjs` the two pages that become floors (v385) and the file of fourteen pages (v387) are chosen from their pictures; the v387 check now looks at both windows. `tests/checks-v385.cjs`: the mark that the part is whole stands in the new last file. What they ask for is the same.
+- `tests/tools/tap-through.js` and `pictures.js`: the pages, the list, a page seen closely, a length on it, what was made.
+
+### Known limits
+- Not tried on a real phone yet.
+- Letters: the app uses the phone's fonts at the width of the sheet, so the shape of a letter can differ. Logos and photos of a sheet stay out of a plan with lines; the window counts them.
+- An area with a pattern is one plain area in its mean colour.
+- A sheet without a scale needs one length that somebody knows. Whether two sheets show one plan is asked and not decided: two different floors with the same outer walls count as one plan, and have one scale only if the office plotted them so.
+- A page of 80,000 lines takes about as long as before to read, some seconds on a phone. "All" takes the first 60 pages of a file.
+
 ## v387 — 2027-01-02
 Built on v386. No new rule, no new APK, no new file of the app. A small version of its own, because nobody could import a PDF on a phone with a longer window.
 

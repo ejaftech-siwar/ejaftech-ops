@@ -801,8 +801,8 @@ window.dwShImport = async function(){
   try{
     for(let n = 0; n < F.length; n++){
       const f = F[n], L = own(f).concat(f.around || []), areas = L.map((q, i) => ({a:q.o.a, dx:q.dx, dy:q.dy, ex:q.ex || 0, drop:i ? edge(q.o) : [], ti:i ? title(q.o) : null, dv:f.k === "o" || q.ex ? 0 : 1})), E = _dwShEst(B, f); let mode = E.mode, r = null;
-      B.stage = `${f.nm}, ${n + 1} of ${F.length}`;
-      for(;;){
+      B.stage = `${f.nm}, ${n + 1} of ${F.length}`; if(mode === "cad" && typeof dwPdFloorLoad === "function"){ _dwBigBar(B.stage, B.name); r = await dwPdFloorLoad(B, L); if(_dwBig !== B) throw Object.assign(new Error("cancel"), {dw:"cancel"}); }      // v388: pages of a PDF: as they were plotted
+      if(!r) for(;;){
         r = await B.S.run("load", {keep:[...B.keep], areas, mode, texts:B.texts, hatch:B.hatch, fine:false, maxV:DW_BIG_MAXV, maxE:DW_BIG_MAXE, maxB:3e8, tol:E.tol, min:E.min, goal:DW_BIG_LIGHT, clip:true, top:up * 1.2, step:up / 1000});
         if(_dwBig !== B) throw Object.assign(new Error("cancel"), {dw:"cancel"});
         if(r.none) break; const rank = r.full ? 2 : _dwBigRank(r.mode, {v:r.nv, n:r.n, mb:r.data.length}), next = mode === "cad" ? "out" : mode === "out" ? "light" : "";
@@ -813,7 +813,7 @@ window.dwShImport = async function(){
       if(!r || r.none){ made.push({f, none:1}); continue; }
       const t = document.getElementById("bgMsg"); if(t) t.textContent = `${B.stage}: saving ${_dwMB(r.data.length)} MB\u2026`;
       const file = await dwFilePut(r.data, {did:B.did, kind:"bg", enc:r.enc}); put.push(file); if(_dwBig !== B) throw Object.assign(new Error("cancel"), {dw:"cancel"});
-      const bg = {kind:"dxf", fid:file.fid, parts:file.parts, enc:file.enc, bytes:file.bytes, name:B.name, ext:r.ext, layers:r.L.map(l => ({n:l[0], c:l[1]})), units:B.unit, ver:r.hdr.ver || "", at:dwNow(), by:dwMe(), nw:1}; if(B.x && B.x.fromPdf) bg.pdf = {n:B.x.fromPdf};
+      const bg = {kind:"dxf", fid:file.fid, parts:file.parts, enc:file.enc, bytes:file.bytes, name:B.name, ext:r.ext, layers:r.L.map(l => ({n:l[0], c:l[1]})), units:B.unit, ver:r.hdr.ver || "", at:dwNow(), by:dwMe(), nw:1}; if(B.x && B.x.fromPdf) bg.pdf = Object.assign({n:B.x.fromPdf}, r.pg || null);
       if(r.mode === "cad"){ bg.cad = 2; bg.n = r.n; } const ms = dwMissOf(B.sc); if(ms.length) bg.miss = _dwShMiss(ms);
       made.push({f, bg, org:r.o, mode:r.mode, nv:r.nv, n:r.n}); r.data = "";
     }

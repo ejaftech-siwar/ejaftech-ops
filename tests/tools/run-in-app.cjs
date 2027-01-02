@@ -11,6 +11,7 @@
 //                  again when a value changes, which may take the button away from under the finger
 // Nothing leaves the computer: every address but the app itself and three.js is refused, and nothing is saved.
 // W, H, DPR: the screen (402, 874, 2). APP: the folder of the app (this one). OUT: the folder for pictures.
+// SHOW: a pattern for names; pictures whose name fits are printed too, small, as lines "PIC name part/parts base64" (JPEG), for who can read the log of a run but not its files.
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), pw = require("playwright");
 const ROOT = path.resolve(process.env.APP || path.join(__dirname, "../..")), OUT = path.resolve(process.env.OUT || path.join(os.tmpdir(), "girek-pictures"));
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2", ".wasm": "application/wasm"};
@@ -34,7 +35,7 @@ server.listen(0, "127.0.0.1", async () => {
     p.on("pageerror", e => { failed = true; console.log("ERROR", (e.stack || e.message).slice(0, 500)); });
     p.on("console", m => { if(/warn|error/.test(m.type()) && !/net::|firebase|GPU stall|Failed to load/i.test(m.text())) console.log("LOG", m.text().slice(0, 300)); });
     const file = n => { fs.mkdirSync(OUT, {recursive: true}); return path.join(OUT, path.basename(String(n)) + ".png"); };
-    await p.exposeFunction("shot", async (n, sel) => { await (sel ? p.locator(sel) : p).screenshot({path: file(n)}); return file(n); });
+    await p.exposeFunction("shot", async (n, sel) => { await (sel ? p.locator(sel) : p).screenshot({path: file(n)}); if(process.env.SHOW && new RegExp(process.env.SHOW).test(n)){ const b = (await (sel ? p.locator(sel) : p).screenshot({type: "jpeg", quality: 50, scale: "css"})).toString("base64").match(/.{1,8000}/g); b.forEach((t, i) => console.log(`PIC ${n} ${i + 1}/${b.length} ${t}`)); } return file(n); });
     await p.exposeFunction("save", (n, u) => { fs.writeFileSync(file(n), Buffer.from(u.split(",")[1], "base64")); return file(n); });
     await p.exposeFunction("finger", (x, y) => p.touchscreen.tap(x, y)); await p.exposeFunction("keys", t => p.keyboard.type(String(t))); await p.exposeFunction("press", k => p.keyboard.press(k));
     await p.exposeFunction("say", (...a) => console.log(...a)); await p.exposeFunction("lastTap", a => { lastTap = a; });

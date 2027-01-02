@@ -91,6 +91,10 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:388, L:[
+    {ic:"\u{1F4C4}", t:"A PDF plan looks like the PDF", d:"Its colours, the width of its lines, filled and see-through areas and large lettering come in as they were plotted, on the screen and on what you print or export. A plan that is in a drawing already gets this look when its page is imported again; what you drew stays.", tab:"Drawings", at:"A drawing, \u22EF, Add a plan"},
+    {ic:"\u{1F5C2}\uFE0F", t:"Choose pages by their pictures", d:"A file of many sheets shows each one with its name. Tap those you want: each becomes a drawing of its own with its own scale, or all of them the floors of one building.", tab:"Drawings", at:"A drawing, \u22EF, Add a plan"},
+    {ic:"\u{1F4CF}", t:"No scale on the sheet? Two taps", d:"The app says so plainly. Tap both ends of a wall you know and type its length: the points go to the ends of the lines. Every other sheet that shows the same plan gets its scale from it.", tab:"Drawings", at:"A drawing, \u22EF, Add a plan"}]},
   {v:387, L:[
     {ic:"\u{1F4C4}", t:"Import PDF: the buttons are there again", d:"The window of a PDF rolls under the finger, and Cancel and Import stay at its foot, however many pages, layers and notes it shows.", tab:"Drawings", at:"Drawings, Import"}]},
   {v:386, L:[
