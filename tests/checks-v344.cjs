@@ -30,15 +30,15 @@ W("reports, QHSE documents and labels all go to the viewer", /docOpen\([\s\S]*do
 {
   const o = fn(rpt, "async function openReportPDF(");
   W("the viewer is open before a number is taken, and an error on the way closes it", o.indexOf("docOpen(") > 0 && o.indexOf("docOpen(") < o.indexOf("await generateRefNo(") && /catch\(e\)\{ if\(dv && dv === _dv\) docClose\(\); throw e; \}/.test(o));
-  const pop = rpt.slice(rpt.indexOf('window.addEventListener("popstate"'), rpt.indexOf("function _dvKey("));
-  W("the phone's Back closes the document and nothing under it", /docClose\(true\)/.test(pop) && (pop.match(/stopImmediatePropagation/g) || []).length === 2 && /history\.pushState\(\{dv:1\}/.test(rpt));
+  const bk = src("165-back.js");      // v386: what Back closes stands in one file, and no window speaks to the history by itself
+  W("the phone's Back closes the document and nothing under it", /\{s:"\.dv", back:\(\) => docClose\(\)\}/.test(bk) && /S\[0\]\.back\(\)/.test(bk) && !/popstate|history\./.test(code(rpt)));
   const idx = src("index.html"), at = n => idx.indexOf(n);
   W("it hears Back before the sheets and the drawing editor do", at("min/02-report-engine.js") > 0 && at("min/02-report-engine.js") < at("min/67-home.js") && !/addEventListener\(["']popstate/.test(core) && !/<script[^>]*28-dwg-editor/.test(idx));
 }
 W("printing is asked once by itself, of the frame alone", (rpt.match(/V\.asked = true/g) || []).length === 1 && /V\.print = w\.print\.bind\(w\)/.test(rpt) && /\bV\.print\(\)/.test(rpt) && !/[^.\w](win|window)\.print\(\)/.test(code(fn(rpt, "function docPrint("))));
 W("what the viewer adds to the document is for the screen only", /s\.media = "screen"/.test(rpt) && (rpt.match(/d\.head\.appendChild/g) || []).length === 1);
 W("the viewer is above every window of the app and below a message", /\.dv\{[^}]*z-index:100000\b/.test(css) && /\.toast\{[^}]*z-index:100001/.test(css));
-W("a sign-in screen closes a document left open", /docClose\(true\)/.test(fn(core, "function _outsideOff(")));
+W("a sign-in screen closes a document left open", /docClose\(\)/.test(fn(core, "function _outsideOff(")));
 W("report.html is Gir\u00eak's own page, kept offline, and opens the app when it has nothing to show", /'\.\/report\.html'/.test(sw) && /location\.replace\("\.\/"\)/.test(pg) && /docPageHTML/.test(pg) && /"report\.html":\["[0-9a-f]{32}",\d+\]/.test(sw));
 W("the page is looked up by its exact address first when the app starts", /const find = async \(q\) => \(await c\.match\(q\)\) \|\| \(await c\.match\(q, \{ignoreSearch:true\}\)\);/.test(sw) && /find\('\.\/index\.html'\)/.test(sw));
 W("a link to another site in a note opens beside the app, not in its place", /a\.origin !== location\.origin\)\{ a\.target = "_blank"; a\.rel = "noopener"; \}/.test(rpt));

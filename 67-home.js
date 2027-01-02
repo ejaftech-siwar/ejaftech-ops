@@ -24,11 +24,11 @@ function _homeCan(tab){ try{ return getTabs().includes(tab); }catch(e){ return f
 const _homeN = s => Number(String(s == null ? "" : s).replace(/\D/g, "")) || 0;
 
 // ── One layer at a time over the app: a sheet, or the photos full screen ──
-// Escape, a tap outside a sheet and the phone's Back close it, one step at a time.
-let _home = null, _homeSkip = null;
+// Escape, a tap outside a sheet and the phone's Back (165-back.js) close it, one step at a time.
+let _home = null;
 function homeLayer(el, label, onBack){
-  if(_home) homeClose(null, true);
-  const L = _home = {el, onBack:onBack || null, prev:document.activeElement, pushed:false};
+  if(_home) homeClose();
+  const L = _home = {el, onBack:onBack || null, prev:document.activeElement};
   el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", label);
   L.key = e => {
     if(_home !== L || _phV || document.querySelector(".ui-dlg-wrap")) return;       // a photo or a question is on top
@@ -42,33 +42,18 @@ function homeLayer(el, label, onBack){
   };
   document.addEventListener("keydown", L.key, true);
   document.body.appendChild(el); document.body.classList.add("hx-lock");
-  try{ history.pushState({home:1}, ""); L.pushed = true; }catch(e){}
   const c = el.querySelector("[data-close]"); if(c) try{ c.focus({preventScroll:true}); }catch(e){}
   return L;
 }
-// `then` runs once the layer is really gone. Closing steps back over its own
-// history entry, and the next screen (a drawing) may put one there itself.
-function homeClose(then, fromBack){
+// `then` runs once the layer is gone: the next sheet, or a drawing.
+function homeClose(then){
   const L = _home; if(!L){ if(typeof then === "function") then(); return; }
   _home = null; _gal = null;
   document.removeEventListener("keydown", L.key, true);
   L.el.remove(); document.body.classList.remove("hx-lock");
   try{ if(L.prev && L.prev !== document.body && document.contains(L.prev)) L.prev.focus({preventScroll:true}); }catch(e){}
-  let mine = false; try{ mine = !!(history.state && history.state.home); }catch(e){}
-  if(L.pushed && fromBack !== true && mine){
-    let done = false; const go = () => { if(done) return; done = true; if(_homeSkip === go) _homeSkip = null; if(typeof then === "function") then(); };
-    _homeSkip = go; setTimeout(go, 400);
-    try{ history.back(); }catch(e){ go(); }
-  } else if(typeof then === "function") then();
+  if(typeof then === "function") then();
 }
-window.addEventListener("popstate", () => {
-  if(_homeSkip){ const then = _homeSkip; then(); return; }
-  const L = _home; if(!L) return;
-  const stay = () => { try{ history.pushState({home:1}, ""); }catch(e){} };
-  if(_phV){ phClose(); stay(); return; }
-  if(L.onBack && L.onBack()){ stay(); return; }
-  homeClose(null, true);
-});
 function homeSheet(title, body, foot){
   const ov = document.createElement("div"); ov.className = "hx-ov";
   ov.innerHTML = `<div class="hx-box"><div class="hx-hd"><b>${escapeHtml(title)}</b><button type="button" class="hx-x" data-close onclick="homeClose()" aria-label="Close">\u2715</button></div>
@@ -106,6 +91,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:386, L:[
+    {ic:"\u2190", t:"Back goes one step, not out of the app", d:"The swipe from the left or right edge and the Back button close what lies on top: a question, a list, a window, a tool. Then they return to the page before, where you had been reading. On the first page a message comes before the app is left.", tab:"Dashboard", at:"Everywhere"},
+    {ic:"\u270D\uFE0F", t:"Nothing written is lost by it", d:"A form that was changed and not saved asks before it closes: Stay or Leave. A drawing asks as before.", tab:"Dashboard", at:"Every form opened from a list"}]},
   {v:385, L:[
     {ic:"\u{1F4C4}", t:"A PDF becomes a plan you can change", d:"A PDF printed from AutoCAD, Revit or the like comes in as lines, texts and layers, at its own scale. Girêk reads its walls, doors and windows, you check them, and rooms, racks and systems go on it in 2D and 3D. Several pages become the floors of a building.", tab:"Drawings", at:"A drawing, ⋯, Add a plan"},
     {ic:"\u{1F5A8}\uFE0F", t:"A scanned plan, as far as it goes", d:"The app says when a PDF is only a picture. It looks for walls, columns, doors and windows in it for you to correct; texts and furniture stay a picture.", tab:"Drawings", at:"A drawing, ⋯, Add a plan"},

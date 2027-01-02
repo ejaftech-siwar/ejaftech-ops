@@ -745,7 +745,7 @@ function _dwBigWhy(e){
 }
 function _dwBigFail(e, back){
   dwSheet(`${dwSheetHead("Import failed", _dwBig ? _dwBig.name : "")}<div class="dw-body"><p class="dw-p">${escapeHtml(_dwBigWhy(e))}</p></div>
-    <div class="dw-ft">${back ? `<button class="btn btn-secondary" onclick="dwBigDrop()">Cancel</button><button class="btn btn-primary" onclick="dwBigPanel()">Choose again</button>` : `<button class="btn btn-primary" onclick="dwSheetClose()">OK</button>`}</div>`, {sticky:true});
+    <div class="dw-ft">${back ? `<button class="btn btn-secondary" onclick="dwBigDrop()">Cancel</button><button class="btn btn-primary" data-gb onclick="dwBigPanel()">Choose again</button>` : `<button class="btn btn-primary" onclick="dwSheetClose()">OK</button>`}</div>`, {sticky:true});
 }
 window.dwBigDrop = function(){ const B = _dwBig; _dwBig = null; if(B) B.S.end(); try{ localStorage.removeItem(DW_BIG_MARK); }catch(e){} dwSheetClose(); };
 // The bar while the file is read; Cancel, and the phone's Back, end it.

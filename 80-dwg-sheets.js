@@ -735,7 +735,7 @@ function dwShLinePanel(){
     <div class="sh-nud"><button type="button" aria-label="Left" onclick="dwShNud(-1,0)">\u25C0</button><button type="button" aria-label="Up" onclick="dwShNud(0,1)">\u25B2</button><button type="button" aria-label="Down" onclick="dwShNud(0,-1)">\u25BC</button><button type="button" aria-label="Right" onclick="dwShNud(1,0)">\u25B6</button>
       <select aria-label="Step" onchange="_dwBig.bd.step=+this.value">${[[1, "1 m"], [0.1, "10 cm"], [0.01, "1 cm"]].map(q => `<option value="${q[0]}" ${q[0] === B.bd.step ? "selected" : ""}>${q[1]}</option>`).join("")}</select></div>
     <div class="sh-nud">${(m.alt || []).length > 1 ? `<button type="button" class="tx" onclick="dwShAlt()">Another likely place</button>` : ""}${o.fr && t.fr ? `<button type="button" class="tx" onclick="dwShBy('sheet')">By the border</button>` : ""}<button type="button" class="tx" onclick="dwShBy('auto')">As found</button></div>
-  </div><div class="dw-ft"><button class="btn btn-secondary" onclick="dwBigPanel()">Back</button><button class="btn btn-primary" onclick="dwShImport()">Make the building</button></div>`, {sticky:true, wide:true});
+  </div><div class="dw-ft"><button class="btn btn-secondary" data-gb onclick="dwBigPanel()">Back</button><button class="btn btn-primary" onclick="dwShImport()">Make the building</button></div>`, {sticky:true, wide:true});
   const x = document.querySelector("#dwSheet .dw-x"); if(x) x.setAttribute("onclick", "dwBigDrop()");
   _dwShCvOn(); _dwShCvDraw();
 }

@@ -57,7 +57,6 @@ function _svKey(e){ const a = e.target; if(e.key === "Escape"){ svBack(); return
 // What is being typed counts, also when one leaves by the phone's Back, which takes no field the focus
 function svKeep(){ const a = document.activeElement, L = _dwLay; if(L && L.id === "svw" && a && a.tagName === "INPUT" && L.ctl.contains(a)) try{ a.blur(); }catch(e){} }
 window.svBack = function(){ svKeep(); if(_sv && _sv.ph) return svShotClose(); if(_sv && _sv.vd) return sxClose(); dwLayClose(); };
-{ const f0 = dwLayPop; dwLayPop = function(){ if(!_dwLaySkip) svKeep(); if(!_dwLaySkip && _dwLay && _dwLay.id === "svw" && _sv && (_sv.ph || _sv.vd)){ try{ history.pushState({dwx:"svw"}, ""); }catch(e){} svBack(); return true; } return f0(); }; }
 window.svTab = function(t){ if(!_sv) return; svKeep(); _sv.tab = t; if(t === "pl"){ _sv.fit = null; _sv.old = null; _sv.asked = null; } svAgain(); };
 function svAgain(){
   const S = _sv, L = _dwLay; if(!S || !L || L.id !== "svw" || uiHeld(svAgain)) return; const c = L.ctl; L.ov.classList.toggle("pic", !!(S.ph || S.vd)); L.ov.classList.toggle("vid", !S.ph && !!S.vd); const t = L.ov.querySelector(".dw-t1"); if(S.ph){ const p = _svPhoto(S.ph), r = p && _svRoom(p.r); if(t) t.textContent = r ? svRoomNm(r) : "Photo"; svPutIn(c, "p" + S.ph, svShotHTML()); svSize(); return; }

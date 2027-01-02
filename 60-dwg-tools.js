@@ -353,7 +353,7 @@ window.mrDetail = function(id, quiet){
     <div class="mr-tw"><table class="mr-t"><thead><tr><th>Item</th><th class="n">Asked</th><th class="n">Approved</th><th class="n">Received</th></tr></thead><tbody>${lines}</tbody></table></div>
     ${hist ? `<div class="dw-sh" style="margin-top:10px">History</div><ul class="mr-hist">${hist}</ul>` : ""}
   </div>
-  <div class="dw-ft dw-ft-wrap"><button class="btn btn-secondary" onclick="mrOpen()">‹ All requests</button><button class="btn btn-secondary" onclick="mrPdf(${jsArg(r.id)})">⬇ PDF</button>${acts.join("")}</div>`, {wide:true});
+  <div class="dw-ft dw-ft-wrap"><button class="btn btn-secondary" data-gb onclick="mrOpen()">‹ All requests</button><button class="btn btn-secondary" onclick="mrPdf(${jsArg(r.id)})">⬇ PDF</button>${acts.join("")}</div>`, {wide:true});
 };
 // v347: a question (why, which PO) may stay open while someone else goes on with the request: the request was
 // then written back as it was before the question, and what had arrived meanwhile was gone. It is read again

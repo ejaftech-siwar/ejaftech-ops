@@ -893,7 +893,7 @@ window.refOverrideField = refOverrideField;
 // ↗ opens it on a page of its own (report.html, on Girêk's own address, never an
 // empty one): to keep a report beside the app on a computer, and for the
 // browsers that cannot print a frame (Chrome, Edge and Firefox on an iPhone).
-let _dv = null, _dvSkip = 0;
+let _dv = null;
 const _dvDocs = new Map();                      // what report.html asks for, by number: the last four
 let _dvN = 0;
 function docPageHTML(n){ return _dvDocs.get(String(n)) || ""; }
@@ -904,8 +904,7 @@ function docFramePrints(w){
   try{ return typeof w.print === "function" && /\[native code\]/.test(Function.prototype.toString.call(w.print)); }catch(e){ return false; }
 }
 function docOpen(title, note){
-  let pushed = false;
-  if(_dv){ pushed = _dv.pushed; _dvDrop(); }    // one document at a time: the newer takes its place
+  if(_dv) _dvDrop();                            // one document at a time: the newer takes its place
   const el = document.createElement("div");
   el.className = "dv"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", title || "Document");
   el.innerHTML = `<div class="dv-top"><button type="button" class="dv-ib" onclick="docClose()" aria-label="Close">\u2190</button>
@@ -914,12 +913,11 @@ function docOpen(title, note){
       <button type="button" class="dv-pr" id="dvPr" onclick="docPrint()" disabled>\u{1F5A8}\uFE0F Print / PDF</button></div>
     <div class="dv-st" id="dvSt"><div class="dv-wait" role="status"><i class="loader-spin"></i>${escapeHtml(note || "Preparing the document\u2026")}</div></div>
     <div class="dv-zm" id="dvZm" hidden><button type="button" onclick="docZoom(1/1.35)" aria-label="Smaller">\u2212</button><button type="button" onclick="docZoom(0)" aria-label="Fit the width">\u2922</button><button type="button" onclick="docZoom(1.35)" aria-label="Larger">+</button></div>`;
-  const V = _dv = {el, st:el.querySelector("#dvSt"), prev:document.activeElement, title0:document.title, pushed, w:800, z:0, html:"", f:null, print:null, asked:false};
+  const V = _dv = {el, st:el.querySelector("#dvSt"), prev:document.activeElement, title0:document.title, w:800, z:0, html:"", f:null, print:null, asked:false};
   // what is under it cannot be reached by a tap, the keyboard or a screen reader
   V.under = [...document.body.children].filter(x => x.id !== "toast" && x.tagName !== "SCRIPT" && !x.classList.contains("ui-dlg-wrap") && !x.inert);
   V.under.forEach(x => { x.inert = true; });
   document.body.appendChild(el); document.body.classList.add("dv-lock");
-  if(!V.pushed) try{ history.pushState({dv:1}, ""); V.pushed = true; }catch(e){}
   try{ el.querySelector(".dv-ib").focus({preventScroll:true}); }catch(e){}
   return V;
 }
@@ -987,18 +985,7 @@ function _dvDrop(){
   V.el.remove(); document.body.classList.remove("dv-lock");
   try{ if(V.prev && V.prev !== document.body && document.contains(V.prev)) V.prev.focus({preventScroll:true}); }catch(e){}
 }
-function docClose(fromBack){
-  const V = _dv; if(!V) return;
-  _dvDrop();
-  if(V.pushed && fromBack !== true){ try{ if(history.state && history.state.dv){ const n = _dvSkip = Date.now(); setTimeout(() => { if(_dvSkip === n) _dvSkip = 0; }, 900); history.back(); } }catch(e){} }
-}
-// Loaded before the drawing editor and the sheets of 67-home.js, so this one
-// hears Back first: with a document open, Back closes the document and no more.
-window.addEventListener("popstate", e => {
-  if(_dvSkip){ _dvSkip = 0; e.stopImmediatePropagation(); return; }
-  if(!_dv) return;
-  e.stopImmediatePropagation(); docClose(true);
-});
+function docClose(){ _dvDrop(); }      // v386: what Back closes, and in which order, stands in 165-back.js alone
 function _dvKey(e){
   if(!_dv || document.querySelector(".ui-dlg-wrap.in")) return;
   if(e.key === "Escape"){ e.preventDefault(); docClose(); }
@@ -1037,9 +1024,6 @@ function _dvPinch(V, w, d){
   d.addEventListener("touchend", e => { if(e.touches.length < 2) P = null; }, {passive:true});
 }
 Object.assign(window, {docOpen, docShow, docClose, docPrint, docPage, docPageHTML, docZoom});
-// The phone closed the browser with a document open: Girêk starts again without
-// it, so its step in the history goes too, or the next Back would do nothing.
-window.addEventListener("load", () => setTimeout(() => { try{ if(!_dv && history.state && history.state.dv) history.back(); }catch(e){} }, 0));
 // A link to another site, in a note or a description, opens beside Girêk. In
 // place of it, it took the app away and left Chrome's address bar in its stead.
 document.addEventListener("click", e => {

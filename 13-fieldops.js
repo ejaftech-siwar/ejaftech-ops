@@ -363,7 +363,7 @@ window.annoSave = async function(){
 
 function renderAnnoEditor(){
   const A=window._anno; if(!A) return "";
-  return `<div class="no-swipe" style="position:fixed;inset:0;z-index:9000;background:rgba(var(--r0A1220,10,18,32),.94);display:flex;flex-direction:column">
+  return `<div id="annoOv" class="no-swipe" style="position:fixed;inset:0;z-index:9000;background:rgba(var(--r0A1220,10,18,32),.94);display:flex;flex-direction:column">
     <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--t0F2347,#0F2347);color:#fff;flex-wrap:wrap">
       <strong style="font-size:13px">\u{1F58D} Annotate photo</strong>
       <span id="annoCount" style="font-size:10px;opacity:.75">${A.strokes.length} mark${A.strokes.length===1?"":"s"}</span>
