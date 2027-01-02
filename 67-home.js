@@ -24,11 +24,11 @@ function _homeCan(tab){ try{ return getTabs().includes(tab); }catch(e){ return f
 const _homeN = s => Number(String(s == null ? "" : s).replace(/\D/g, "")) || 0;
 
 // ── One layer at a time over the app: a sheet, or the photos full screen ──
-// Escape, a tap outside a sheet and the phone's Back close it, one step at a time.
-let _home = null, _homeSkip = null;
+// Escape, a tap outside a sheet and the phone's Back (165-back.js) close it, one step at a time.
+let _home = null;
 function homeLayer(el, label, onBack){
-  if(_home) homeClose(null, true);
-  const L = _home = {el, onBack:onBack || null, prev:document.activeElement, pushed:false};
+  if(_home) homeClose();
+  const L = _home = {el, onBack:onBack || null, prev:document.activeElement};
   el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", label);
   L.key = e => {
     if(_home !== L || _phV || document.querySelector(".ui-dlg-wrap")) return;       // a photo or a question is on top
@@ -42,33 +42,18 @@ function homeLayer(el, label, onBack){
   };
   document.addEventListener("keydown", L.key, true);
   document.body.appendChild(el); document.body.classList.add("hx-lock");
-  try{ history.pushState({home:1}, ""); L.pushed = true; }catch(e){}
   const c = el.querySelector("[data-close]"); if(c) try{ c.focus({preventScroll:true}); }catch(e){}
   return L;
 }
-// `then` runs once the layer is really gone. Closing steps back over its own
-// history entry, and the next screen (a drawing) may put one there itself.
-function homeClose(then, fromBack){
+// `then` runs once the layer is gone: the next sheet, or a drawing.
+function homeClose(then){
   const L = _home; if(!L){ if(typeof then === "function") then(); return; }
   _home = null; _gal = null;
   document.removeEventListener("keydown", L.key, true);
   L.el.remove(); document.body.classList.remove("hx-lock");
   try{ if(L.prev && L.prev !== document.body && document.contains(L.prev)) L.prev.focus({preventScroll:true}); }catch(e){}
-  let mine = false; try{ mine = !!(history.state && history.state.home); }catch(e){}
-  if(L.pushed && fromBack !== true && mine){
-    let done = false; const go = () => { if(done) return; done = true; if(_homeSkip === go) _homeSkip = null; if(typeof then === "function") then(); };
-    _homeSkip = go; setTimeout(go, 400);
-    try{ history.back(); }catch(e){ go(); }
-  } else if(typeof then === "function") then();
+  if(typeof then === "function") then();
 }
-window.addEventListener("popstate", () => {
-  if(_homeSkip){ const then = _homeSkip; then(); return; }
-  const L = _home; if(!L) return;
-  const stay = () => { try{ history.pushState({home:1}, ""); }catch(e){} };
-  if(_phV){ phClose(); stay(); return; }
-  if(L.onBack && L.onBack()){ stay(); return; }
-  homeClose(null, true);
-});
 function homeSheet(title, body, foot){
   const ov = document.createElement("div"); ov.className = "hx-ov";
   ov.innerHTML = `<div class="hx-box"><div class="hx-hd"><b>${escapeHtml(title)}</b><button type="button" class="hx-x" data-close onclick="homeClose()" aria-label="Close">\u2715</button></div>

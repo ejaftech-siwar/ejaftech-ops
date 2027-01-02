@@ -45,7 +45,7 @@ window.dw3dOpen = async function(bl){                         // v345: bl — a 
   const cv = ov.querySelector("#dw3cv"), T = THREE;
   let R;
   try{ R = new T.WebGLRenderer({canvas:cv, antialias:true}); }
-  catch(e){ document.getElementById("dw3msg").textContent = "3D needs WebGL, which this device's browser does not offer."; _dw3 = {ov, d, bl, fail:true}; try{ history.pushState({dw3d:1}, ""); _dw3.pushed = true; }catch(_){} return; }
+  catch(e){ document.getElementById("dw3msg").textContent = "3D needs WebGL, which this device's browser does not offer."; _dw3 = {ov, d, bl, fail:true}; return; }
   R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
@@ -73,9 +73,8 @@ window.dw3dOpen = async function(bl){                         // v345: bl — a 
   // return the view stayed empty until it was touched, since a frame is drawn only on a change
   cv.addEventListener("webglcontextrestored", () => _dw3Need());
   S.onResize = () => _dw3Size(); window.addEventListener("resize", S.onResize);
-  try{ history.pushState({dw3d:1}, ""); S.pushed = true; }catch(e){}
 };
-window.dw3dClose = function(fromBack){
+window.dw3dClose = function(){
   const S = _dw3; if(!S) return;
   _dw3 = null;
   try{ window.removeEventListener("resize", S.onResize); }catch(e){}
@@ -83,7 +82,6 @@ window.dw3dClose = function(fromBack){
   if(S.bl && typeof _dwB3Trim === "function") _dwB3Trim(4e7);      // v370: a closed building gives most of its memory back
   try{ if(S.R){ S.R.dispose(); S.R.forceContextLoss(); } }catch(e){}
   try{ S.ov.remove(); }catch(e){}
-  if(S.pushed && !fromBack){ try{ if(history.state && history.state.dw3d){ window._dwSkipPop = true; setTimeout(() => { window._dwSkipPop = false; }, 800); history.back(); } }catch(e){} }
 };
 function _dw3Bar(){
   const S = _dw3; if(!S) return;

@@ -911,7 +911,7 @@ function _uiSheet({title, message, okText, cancelText, danger, input, placeholde
     setTimeout(()=>{ (field || wrap.querySelector(".ok")).focus(); }, 60);
 
     const close = (val)=>{
-      wrap.classList.remove("in");
+      wrap._gone = true; wrap.classList.remove("in");      // _gone: answered, on its way out (165)
       document.removeEventListener("keydown", onKey);
       setTimeout(()=>{ wrap.remove(); try{ prev && prev.focus(); }catch(e){} }, 170);
       resolve(val);
@@ -1026,7 +1026,7 @@ function uiChoose(message, choices, opts){
     document.body.appendChild(wrap);
     requestAnimationFrame(()=>wrap.classList.add("in"));
     const close = (val)=>{
-      wrap.classList.remove("in");
+      wrap._gone = true; wrap.classList.remove("in");      // _gone: answered, on its way out (165)
       document.removeEventListener("keydown", onKey);
       setTimeout(()=>{ wrap.remove(); try{ prev && prev.focus(); }catch(e){} }, 170);
       resolve(val);
@@ -4079,7 +4079,7 @@ window.addEventListener('fb-ready',()=>{
     if(_dev||_dq){
       linkKeep(_dev?"dwg":"dev");                           // the code read last counts
       const u=new URL(location.href); (_dev?["dev"]:["dwg","rev","t","rk"]).forEach(k=>u.searchParams.delete(k));
-      history.replaceState(null,"",u.pathname+(u.search||"")+(u.hash||""));
+      history.replaceState(history.state,"",u.pathname+(u.search||"")+(u.hash||""));
       if(_dev) linkKeep("dev",{id:_dev});
     } else { _dev=(linkKept("dev")||{}).id; if(!_dev) _dq=linkKept("dwg"); }
     if(_dev) window._pendingDev={id:_dev, at:Date.now()};
@@ -4338,7 +4338,7 @@ function _outsideOff(){
   try{ const bn = document.getElementById("bottomNav"); if(bn) bn.style.display = "none"; document.body.classList.remove("has-bnav", "fab-open", "has-savebar", "has-formbar"); }catch(e){}
   try{ ["fab", "fabSheet", "moreSheet", "moreScrim", "alertsPanel"].forEach(id => { const x = document.getElementById(id); if(x) x.remove(); }); }catch(e){}
   try{ if(typeof hideUndoBar === "function") hideUndoBar(); const t = document.getElementById("toast"); if(t) t.classList.remove("show"); }catch(e){}
-  try{ if(typeof docClose === "function") docClose(true); if(typeof phClose === "function") phClose(); if(typeof homeClose === "function") homeClose(null, true); if(typeof closeSitesModal === "function") closeSitesModal(); }catch(e){}   // v343: a window open over the app does not stay over the sign-in screen
+  try{ if(typeof docClose === "function") docClose(); if(typeof phClose === "function") phClose(); if(typeof homeClose === "function") homeClose(); if(typeof closeSitesModal === "function") closeSitesModal(); }catch(e){}   // v343: a window open over the app does not stay over the sign-in screen
 }
 function renderAccessEnded(){
   const d = _accessEndedInfo && _accessEndedInfo.date;
@@ -5911,6 +5911,7 @@ window.addEventListener("resize", ()=>{ positionTabIndicator(); positionGroupInd
 const SWIPE_CLAIM = 10;       // px sideways before the screen starts to move
 const SWIPE_FLICK = 0.32;     // px/ms: a quick flick needs only SWIPE_MIN px
 const SWIPE_MIN = 24;
+const SWIPE_EDGE = 28;        // v386: a finger put down this near the edge of the screen is the phone's own Back, never a turn to the next tab
 let _sw = null;               // the gesture under way
 
 // Does the touch start inside something that has a sideways gesture of its own?
@@ -5993,6 +5994,7 @@ function setupSwipeNavigation(){
     if(_sw && _sw.on && e.touches.length === 1){ _swPeek(""); _swRest(content); }
     if(e.touches.length !== 1){ if(_sw && _sw.on) _swBack(content); _sw = null; return; }
     const t = e.touches[0], el = e.target;
+    if(t.clientX < SWIPE_EDGE || t.clientX > (window.innerWidth || 360) - SWIPE_EDGE){ _sw = null; return; }
     _sw = {el, x:t.clientX, x0:t.clientX, y:t.clientY, on:false, dx:0, P:[[t.clientX, e.timeStamp]]};
     el.addEventListener("touchmove", M, {passive:true}); el.addEventListener("touchend", U, {passive:true}); el.addEventListener("touchcancel", C, {passive:true});
   }, {passive:true});
@@ -6377,6 +6379,7 @@ function renderTab(){
   // Navigation lands at the top; without this the document keeps the offset of
   // the view you just left and the new form opens half-way down.
   if(_isNav){ try{ const se=document.scrollingElement||document.documentElement; if(se) se.scrollTop=0; }catch(e){} }
+  try{ if(typeof gbPlace==="function") gbPlace(); }catch(e){ console.warn("back:", e); }   // v386: the page Back returns to (165)
 }
 
 // Coalesce data-driven re-renders: any burst of Firestore snapshots in the

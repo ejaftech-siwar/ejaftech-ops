@@ -77,11 +77,11 @@ window.dwOpen = async function(id, opt){
     if(_dwE.wl && typeof dwWlAway === "function") dwWlAway();      // v370: another floor, or another drawing: the walls being looked over were lost with every answer
     try{ window.removeEventListener("resize", _dwE._resize); }catch(e){}
   }
-  const d = _dwDefaults(dwClone(src)), was = _dwE;
+  const d = _dwDefaults(dwClone(src)), via = o.via || (_dwE && _dwE.via) || "";      // via: the building this floor was opened from (69)
   let view = {};
   try{ view = JSON.parse(localStorage.getItem(_dwViewKey(id)) || "{}"); }catch(e){}
   _dwE = {id, d, baseAt:src.updatedAt || "", baseBg:(src.bg && src.bg.fid) || "", dirty:false, mode:"select", place:null, sel:null, tmp:null, hover:null,
-    undo:[], redo:[], s:1, tx:0, ty:0, ptr:new Map(), g:null, bg:null, bgErr:"", lastTap:null,
+    undo:[], redo:[], s:1, tx:0, ty:0, ptr:new Map(), g:null, via, bg:null, bgErr:"", lastTap:null,
     canEdit:dwCanEdit(), ortho:true, zoneShape:"poly", zoneType:"zone", cableType:"", angLock:"90", dragPlace:true,
     view:Object.assign({sheet:true, cov:true, cab:true, tray:true, lbl:true, status:false, bg:true, zones:true, notes:true, det:false, clash:false, sys:{}, lay:{}, arch:{}}, view)};
   // v345: from one floor of a building to another, what is shown stays the same
@@ -94,7 +94,6 @@ window.dwOpen = async function(id, opt){
   if(typeof dwQrReady === "function") dwQrReady();      // v355: the code for printed sheets, ready before the export
   dwEdFit();
   dwEdRenderAll();
-  try{ if(was && was.pushed && history.state && history.state.dwEd) history.replaceState({dwEd:id}, ""); else history.pushState({dwEd:id}, ""); _dwE.pushed = true; }catch(e){}      // v345: one step back however many drawings were opened in it
   // Unsaved work from a session that ended before saving
   try{
     const dr = JSON.parse(localStorage.getItem(_dwDraftKey(id)) || "null");
@@ -812,44 +811,27 @@ async function dwCloseAsk(){
   if(v === "discard"){ try{ localStorage.removeItem(_dwDraftKey(E.id)); }catch(e){} return true; }
   return false;
 }
-window.dwClose = async function(fromBack){
+window.dwClose = async function(){
   const E = _dwE; if(!E) return;
-  if(!await dwCloseAsk()){ if(fromBack){ try{ history.pushState({dwEd:E.id}, ""); }catch(e){} } return; }
-  dwEdDestroy(fromBack);
+  if(!await dwCloseAsk() || _dwE !== E) return;
+  const via = E.via; dwEdDestroy();
+  // v386: a floor that was opened from its building's window goes back to that window, one step before the list
+  if(via && E.d.bld && E.d.bld.id === via && typeof dwBldOpen === "function" && dwBldRaw(via).length) dwBldOpen(via);
 };
-function dwEdDestroy(fromBack){
+function dwEdDestroy(){
   const E = _dwE; if(!E) return;
   if(E.qr){ linkKeep("dwg"); dwQrStrip(); }      // v375: opened from a printed code, and closed now
   if(E.wl && typeof dwWlAway === "function") dwWlAway();      // v370
   dwSheetClose();
-  if(typeof dw3dClose === "function" && document.getElementById("dw3d")) dw3dClose(true);
+  if(typeof dw3dClose === "function" && document.getElementById("dw3d")) dw3dClose();
   try{ window.removeEventListener("resize", E._resize); }catch(e){}
   try{ E.els.root.remove(); }catch(e){}
   document.body.classList.remove("dw-lock");
   _dwE = null;
-  if(E.pushed && !fromBack){ try{ if(history.state && history.state.dwEd) history.back(); }catch(e){} }
   try{ render(); }catch(e){}
 }
-// Android's back button closes a panel, then the editor (asking first if
-// there is unsaved work) — never the app behind it.
-window.addEventListener("popstate", () => {
-  // the 3D view closing itself steps back over its own history entry
-  if(window._dwSkipPop){ window._dwSkipPop = false; return; }
-  if(typeof _dw3 !== "undefined" && _dw3 && _dw3.bl && document.getElementById("dw3d")){ dw3dClose(true); return; }      // v345: the building in 3D lies over its window
-  if(typeof dwLayPop === "function" && dwLayPop()) return;      // v341: a full-screen tool over the editor
-  const E = _dwE; if(!E) return;
-  // v347: the profile of a linked asset lies over the drawing: Back did nothing to be seen, and the next one closed the drawing under it
-  if(window._profile && typeof closeProfile === "function"){ closeProfile(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
-  if(document.getElementById("dw3d")){ if(typeof dw3dClose === "function") dw3dClose(true); return; }
-  if(document.getElementById("dwSheet")){ dwSheetClose(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
-  dwEdCommit();                                  // v342: keep what was typed before the panel goes
-  if(E.mode === "wlrev" && typeof dwWlCancel === "function"){ if(E.wl && E.wl.ck) dwWlCk(-1); else dwWlCancel(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }      // v349
-  if(E.mode === "dvrev" && typeof dwDvEnd === "function"){ if(E.dv && E.dv.ck) dwDvCk(-1); else dwDvEnd(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }      // v350
-  if(E.tmp){ dwEdCancelTmp(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
-  if(E.tb === "cad" && ((E.cs || []).length || E.ct)){ dwCadClear(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
-  if(E.sel || E.mode !== (E.tb === "cad" ? "cselect" : "select")){ E.sel = null; dwSetMode("select"); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
-  dwClose(true);
-});
+// The phone's Back: what it closes in the drawing, and in which order, stands in
+// 165-back.js (gbEd) since v386; the editor itself is closed by dwClose, which asks.
 // Data arriving while the editor is open.
 function dwOnData(col){
   if(col === "drawings" && typeof dwBldOnData === "function") dwBldOnData();      // v347: the building's window follows

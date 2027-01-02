@@ -1211,7 +1211,7 @@ window.dwRkPortsOpen = function(rackId, i){
   }).join("");
   dwSheet(`${dwSheetHead("Ports — " + X.name, `${(DW_EQ[X.q.t] || DW_EQ.other).lb} · ${dwRkPortIds(X.q).length} ports · ${dwRkUsedPorts(M, X).size} in use`)}
   <div class="dw-body"><div class="dw-note">Labels follow TIA-606: rack-panel:port. A device's cable ID is its panel port.</div>${rows}</div>
-  <div class="dw-ft"><button class="btn btn-secondary" onclick="dwRackOpen(${jsArg(rack.id)})">Back to the rack</button></div>`, {wide:true});
+  <div class="dw-ft"><button class="btn btn-secondary" data-gb onclick="dwRackOpen(${jsArg(rack.id)})">Back to the rack</button></div>`, {wide:true});
 };
 function _dwrkReopen(){ const E = _dwE; if(E && E.rkPorts) dwRkPortsOpen(E.rkPorts.rackId, E.rkPorts.i); }
 window.dwRkUnpatch = function(ep){

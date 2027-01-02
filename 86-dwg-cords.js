@@ -266,7 +266,7 @@ window.dwPcEdit = function(id, map){
     <div class="dw-note">${q.need ? `About ${dwRound(q.need, 1)} m between the two ports, along the unit to the side and back in. ` : ""}${q.dv ? `It serves ${_dwEsc(q.dv.it.tag || "a device")}.` : ""}</div>
     ${q.warn.length ? `<div class="dw-warn">${q.warn.map(w => "⚠ " + _dwEsc(w.charAt(0).toUpperCase() + w.slice(1))).join("<br>")}</div>` : ""}
     ${E.canEdit && sib ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwPcSame(${jsArg(id)})">Same for the other ${sib} between these two units</button>` : ""}</div>
-  <div class="dw-ft"><button class="btn btn-secondary" onclick="${E.pcMap ? "_dwPcBack()" : "dwPcOpen()"}">Back</button></div>`, {wide:true});
+  <div class="dw-ft"><button class="btn btn-secondary" data-gb onclick="${E.pcMap ? "_dwPcBack()" : "dwPcOpen()"}">Back</button></div>`, {wide:true});
 };
 function _dwPcModelFld(d, key){ return _dwFld("Maker and model", `<input value="${_dwEsc(((d.cat || {})[key] || {}).m || "")}" placeholder="e.g. maker and code, for every cord like this" ${_dwE.canEdit ? `onchange="dwPcModel(${jsArg(key)},this.value)"` : "disabled"}>`, "w"); }
 window._dwPcBack = function(){ const E = _dwE; if(E && E.rkPorts) dwRkPortsOpen(E.rkPorts.rackId, E.rkPorts.i); else dwPcOpen(); };

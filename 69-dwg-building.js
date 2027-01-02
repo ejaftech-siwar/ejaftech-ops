@@ -298,22 +298,12 @@ function _dwBFloorsHTML(F){
     ${ed && typeof dwFlBanner === "function" ? dwFlBanner(F[0].bld.id) : ""}${noScale.length ? `<div class="dw-note">${escapeHtml(noScale.map(dwBldLb).join(", "))} ${noScale.length === 1 ? "has" : "have"} no scale yet: calibrate ${noScale.length === 1 ? "it" : "them"} so sections, the 3D view and quantities are right.</div>` : ""}
     ${F.map((d, k) => row(d, k)).reverse().join("")}</div>`;
 }
-// Leaves the window for a floor. The window's own step in the phone's Back
-// history has to be gone before the drawing adds its own.
-function _dwBLeave(){
-  return new Promise(res => {
-    const st = (() => { try{ return history.state && history.state.dwx; }catch(e){ return null; } })();
-    let done = false; const go = () => { if(done) return; done = true; window.removeEventListener("popstate", go); setTimeout(res, 0); };
-    if(st) window.addEventListener("popstate", go);
-    dwLayClose();
-    if(st) setTimeout(go, 400); else go();
-  });
-}
+// Leaves the window for a floor. Back, and ← in the drawing, come back to this window.
 window.dwBldGoFloor = async function(did){
   if(_dwE && _dwE.id === did) return dwLayClose();
-  await _dwBLeave();
+  const via = _dwE ? "" : _dwB && _dwB.id; dwLayClose();
   if(_dwE) return dwBldGo(did);
-  dwOpen(did);
+  dwOpen(did, {via});
 };
 window.dwBldFloorMenu = async function(did){
   const d = (state.drawings || []).find(x => x.id === did); if(!d || !d.bld) return;

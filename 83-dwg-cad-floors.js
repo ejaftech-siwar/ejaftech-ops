@@ -299,7 +299,7 @@ function _dwFlStepNext(id, did){ const X = dwFlWaiting(id), me = X.F.find(d => d
 function dwFlNextBtn(E, pri){ const b = E && E.d.bld; if(!b) return ""; const q = _dwFlStepNext(b.id, E.id); return q ? `<button type="button" ${pri ? 'class="pri" ' : ""}onclick="dwFlGo(${jsArg(q.d.id)},'${q.k}')">Next: ${q.d.id === E.id ? "its " + q.k : `${q.k} of ${escapeHtml(dwBldLb(q.d))}`}</button>` : dwBldRaw(b.id).some(d => d.bg && d.bg.nw) ? `<button type="button" ${pri ? 'class="pri" ' : ""}onclick="dwFl3d(${jsArg(b.id)})">See the building in 3D</button>` : ""; }
 window.dwFl3d = async function(id){ if(_dwE && _dwE.dirty && _dwE.canEdit && !await dwSave(true)) return; dwBld3dOpen(id); };
 window.dwFlGo = async function(did, k){
-  if(document.getElementById("dwBld") && typeof _dwBLeave === "function") await _dwBLeave(); if(_dw3) try{ dw3dClose(); }catch(e){}
+  if(document.getElementById("dwBld")) dwLayClose(); if(_dw3) try{ dw3dClose(); }catch(e){}
   if(!_dwE) await dwOpen(did); else if(_dwE.id !== did) await dwBldGo(did); const E = _dwE; if(!E || E.id !== did) return; E.wlAsk = "";
   for(let i = 0; i < 120 && _dwE === E && !E.bg && !E.bgErr; i++) await new Promise(r => setTimeout(r, 100)); if(_dwE !== E || E.wl || E.dv) return; dwEdFit(); if(k === "devices") dwDvOpen(); else dwWlOpen();
 };

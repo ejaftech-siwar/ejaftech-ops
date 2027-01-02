@@ -5,6 +5,7 @@
 # Since v380, also:
 #   the checks in 3D (three.js is installed for them, or they are left out),
 #   pictures of the screens at the width of a phone, 402 px (at the bottom of the run, "Artifacts": screens-402),
+#   Back out of every window, list, form and page of the app, by the browser's own Back button (v386),
 #   the tour that taps every button and types in every field, for a pull request, for main,
 #   by hand (Run workflow), and for a push whose message holds [tour].
 name: Girêk check
@@ -39,6 +40,23 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Open the app in the browser
         run: node tests/browser-test.mjs
+  back:
+    name: Back, step by step
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the test browser, a screen and a mouse for it
+        run: |
+          mkdir -p ../girek-test && cd ../girek-test && npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y -q xvfb xdotool > /dev/null
+      - name: Press the browser's own Back in every place of the app
+        run: xvfb-run -a -s "-screen 0 800x1100x24" node tests/back-test.mjs
   screens:
     name: Screens at 402 px
     runs-on: ubuntu-latest

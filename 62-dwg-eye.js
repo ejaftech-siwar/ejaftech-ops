@@ -15,37 +15,25 @@
 //  Also here: the full-screen layer the v341 tools share (dwLay…).
 // ═══════════════════════════════════════════════════════════════════════════
 
-// ── A full-screen layer over the editor, with its own Back ──────────────────
-let _dwLay = null, _dwLaySkip = false;
+// ── A full-screen layer over the editor ──────────────────────────────────────
+// The phone's Back closes it (165-back.js), as its own ← does.
+let _dwLay = null;
 function dwLayOpen(id, title, sub, o){
-  // v347: one tool opened over another (What it sees tapped twice while the scene was built) takes over its place in the
-  // history. Going back and forward at once left the history a step short: the phone's next Back closed the app.
-  const kept = !!(_dwLay && _dwLay.pushed && history.state && history.state.dwx);
-  dwLayClose(kept);
+  dwLayClose();      // one tool at a time: a new one takes the place of the one before
   const opt = o || {}, ov = document.createElement("div");
   ov.id = id; ov.className = "dwx" + (opt.cls ? " " + opt.cls : ""); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", title);
   ov.innerHTML = `<div class="dw-top"><button type="button" class="dw-ib" aria-label="Back" onclick="dwLayClose()">\u2190</button>
       <div class="dw-tt"><div class="dw-t1">${_dwEsc(title)}</div><div class="dw-t2" id="dwxSub">${_dwEsc(sub || "")}</div></div>${opt.act || ""}</div>
     <div class="dwx-in"><div class="dwx-stage" id="dwxStage">${opt.stage || ""}</div><div class="dwx-ctl" id="dwxCtl"></div></div>`;
   document.body.appendChild(ov);
-  const L = _dwLay = {id, ov, stage:ov.querySelector("#dwxStage"), ctl:ov.querySelector("#dwxCtl"), onClose:opt.onClose || null, onSize:opt.onSize || null, onKey:opt.onKey || null, pushed:false};
-  try{ if(kept) history.replaceState({dwx:id}, ""); else history.pushState({dwx:id}, ""); L.pushed = true; }catch(e){}
+  const L = _dwLay = {id, ov, stage:ov.querySelector("#dwxStage"), ctl:ov.querySelector("#dwxCtl"), onClose:opt.onClose || null, onSize:opt.onSize || null, onKey:opt.onKey || null};
   return L;
 }
-function dwLayClose(fromBack){
+function dwLayClose(){
   const L = _dwLay; if(!L) return;
   _dwLay = null;
   try{ if(L.onClose) L.onClose(); }catch(e){ console.warn(e); }
   L.ov.remove();
-  if(L.pushed && fromBack !== true){ try{ if(history.state && history.state.dwx){ _dwLaySkip = true; setTimeout(() => { _dwLaySkip = false; }, 900); history.back(); } }catch(e){} }
-}
-// The phone's Back closes this layer only: the editor's own Back listener (28)
-// asks here first and stops when this answers true.
-function dwLayPop(){
-  if(_dwLaySkip){ _dwLaySkip = false; return true; }
-  if(!_dwLay) return false;
-  if(document.getElementById("dwSheet")) dwSheetClose();
-  dwLayClose(true); return true;
 }
 // A key typed here never reaches the drawing under it; Escape closes the layer.
 // v383: a layer with keys of its own (onKey) is asked first; true: it has taken this one.
@@ -56,7 +44,7 @@ window.addEventListener("keydown", e => {
   else if(!document.querySelector(".ui-dlg-wrap")) e.stopPropagation();
 }, true);
 window.addEventListener("resize", () => { if(_dwLay && _dwLay.onSize) try{ _dwLay.onSize(); }catch(e){} });
-Object.assign(window, {dwLayOpen, dwLayClose, dwLayPop});
+Object.assign(window, {dwLayOpen, dwLayClose});
 
 // ── The numbers ─────────────────────────────────────────────────────────────
 const DW_EYE_MAXF = 118;                     // wider than this a flat picture stretches its edges too far
