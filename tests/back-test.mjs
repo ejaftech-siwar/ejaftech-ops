@@ -68,7 +68,7 @@ if(at){
 async function start(p){
   await p.goto(base + "out.html"); await p.mouse.click(100, 300); await p.goto(base + "index.html"); await p.waitForSelector("#loginEmail", {timeout:30000}).catch(() => {});
   await p.evaluate(async () => { for(const k of Object.keys(APP_PARTS)) await loadPart(k); });
-  await p.addScriptTag({path:path.join(ROOT, "tests/tools/back-tour.js")});
+  await p.addScriptTag({path:path.join(ROOT, "tests/tools/back-tour.js")}); await p.addScriptTag({path:path.join(ROOT, "tests/tools/reach.js")});
   await p.evaluate(() => { window.fbSave = fbSave = async () => "server"; window.print = () => {}; window.__log = []; const go = history.go.bind(history), t0 = Date.now(); history.go = n => { __log.push(`${Date.now() - t0} go(${n}) at ${_gb.h}`); go(n); };
     window.addEventListener("popstate", e => { __log.push(`${Date.now() - t0} at ${e.state && e.state.gb}, was ${_gb.h}${_gb.own ? ", own " + JSON.stringify(_gb.own.to) : ""}`); }, true); BKT.setup(); renderApp(); }); await sleep(500);
 }
@@ -86,6 +86,7 @@ for(let i = 0; i < N; i++){
       if(c.pre){ await p.evaluate(async i => { await BKT.C[i].pre(); }, i); await sleep(30); await touch(p); }
       const a = await here(p); await p.evaluate(async i => { await BKT.C[i].go(); }, i); await sleep(60); await touch(p);
       const b = await here(p); if(b.ids[0] !== c.s) why.push(`on top is ${b.ids[0]}, not ${c.s}`); if(!c.same && b.ids.length !== a.ids.length + 1) why.push(`${JSON.stringify(a.ids)} became ${JSON.stringify(b.ids)}`);
+      if(way === "back") why.push(...(await p.evaluate(() => gkReach().concat(gkReachLong()))).map(t => "out of reach: " + t));
       if(way === "own"){ await p.evaluate(s => { const e = document.querySelector(s); if(!e) throw new Error("no button " + s); e.click(); }, c.x); await sleep(40); await touch(p); await sleep(230); }
       else if(way === "typed"){
         // written by a real keyboard in the first field of the form, where there is one; then Back asks, Back again stays, and Leave leaves

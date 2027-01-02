@@ -31,4 +31,5 @@ Girêk is a web app in plain JavaScript (no framework). This repository is publi
 - `build-min.js` does not check the syntax: run `node --check` on the file first.
 - In `onclick="..."` only functions that are global can be called.
 - On a phone a field reports its value in the middle of the tap on the next button. A window that draws itself anew at that moment uses `uiHeld` and `uiPatch` (`01-core.js`, example: `svAgain` in `158`), and no button that somebody may use is switched off without a word.
+- A window of the drawings (`dwSheet`) has its head, its body (`.dw-body`) and its foot (`.dw-ft`) directly in it, or all three in one box. Otherwise it does not roll and its buttons leave the screen. In a test, `scrollIntoView` and `click()` reach what no finger reaches: use `gkReach()` (`tests/tools/reach.js`).
 - A new kind of panel or window has to be added to the lists in `tests/tools/tap-through.js`, or it is not tapped.

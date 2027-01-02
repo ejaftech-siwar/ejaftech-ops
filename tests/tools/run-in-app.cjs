@@ -56,6 +56,7 @@ server.listen(0, "127.0.0.1", async () => {
         } return o; };
       window.open3 = async d => { state.drawings = [__mk(d)]; await dwOpen(state.drawings[0].id); await dw3dOpen(); return wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000); };
     });
+    await p.addScriptTag({path: path.join(__dirname, "reach.js")});      // gkReach(), gkReachLong(): what no finger gets to
     const src = "const ARG=" + JSON.stringify(process.argv[3] || "") + ";\n" + fs.readFileSync(process.argv[2], "utf8");
     console.log(JSON.stringify(await p.evaluate(`(async()=>{${src}\n})()`)));
   }catch(e){ failed = true; console.log("FAILED", String(e.message).slice(0, 1500)); }

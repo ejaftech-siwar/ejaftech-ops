@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v386';
+const CACHE = 'ejaftech-v387';
+// v387: the window "Import PDF" rolls, and its buttons stay in sight (app.css)
 // v386: Back (the swipe from the edge) closes what lies on top, then goes a page back, and leaves the app last of all (165; 01, 02, 28, 32, 62, 67, 69, 158)
 // v385: a PDF plan comes in as lines that can be edited, a scan has its walls read from the picture, and what is drawn stays (162, 163, 164; 27, 28, 78, 80)
 // v384: the grid of a blank sheet is the drawing area of the printed sheet (28), the plan from photos says which wall of a room has no photo (158), doors of racks to choose, front and rear (42, 34, 59, 74)
@@ -168,7 +169,7 @@ const FILES = /*files*/{
   "report.html":["06332f92829687c1bf5e35509453a1c5",1341],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["3b8aed4b11e6bff640fe05e7fef25593",352114],
+  "app.css":["b2c163112f7065cf54130f35e91b331a",352451],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -187,7 +188,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["865a5c4d377094753b5e6991162ca40d",65914],
   "min/10-integrations.js":["adfb1f61225f870248be31c1278b9404",61252],
   "min/11-settings.js":["cb5fa7cf770c7736ef437f90b1fae818",74033],
-  "min/12-exports.js":["5e64c3c0fc3b3b491d932f64c92f3a46",187755],
+  "min/12-exports.js":["4d51f2baeeb3bd2359fd4c5ba24ce364",187755],
   "min/13-fieldops.js":["7bb2ff8a629671db2daaaacb0decad23",53030],
   "min/14-finance.js":["72cb0389956bb916454275bd3b58e5e8",107615],
   "min/15-invoicing.js":["625e63449f51e30f5a3a65d6f6ed98a2",39013],
@@ -206,7 +207,7 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["09459cfc1a9108d745af7a9d441f609b",76869],
+  "min/67-home.js":["835a8b6f0c6b13df2b96428bbfb59459",77109],
   "min/165-back.js":["dbe958cfcb12dd3a3c8f855cb51b5591",16238],
   "min/28-dwg-editor.js":["7528455371b03a7edced91fd505e8ddc",131462],
   "min/29-dwg-export.js":["3d0bddf85dcdcdf04329d0a46150ed80",78529],

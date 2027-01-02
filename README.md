@@ -141,6 +141,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v384.cjs` checks that the grid of a blank sheet is the drawing area of the printed sheet, the walls of a room in the plan from photos, a wall drawn far off by a slip, and the doors of racks on the sheets, in the bill and in 3D (needs three.js too).
   `tests/checks-v385.cjs` checks plans from PDF files and scans: lines, texts, layers, scale, walls with their doors and windows, and what stays of a drawing under which a plan is put. Its floor is invented and made by `tests/tools/plan-pdf.cjs`, which also writes real PDF files for the browser test.
   `tests/checks-v386.cjs` checks Back: the entries of the history under the rule of Chromium (played by a history that follows it), the order in which things close, the pages one came through, the questions before something is lost, and that no window, form or row of buttons was forgotten.
+  `tests/checks-v387.cjs` checks that windows are built so that their buttons stay in sight, and that the tours look for it.
 - `tests/back-test.mjs` — Back in a real browser: every place of `tests/tools/back-tour.js` is opened, closed by Back and by its own button, and the next Back has to go one step further. On GitHub the browser has a window
   and the mouse of the system presses its own Back button, which passes over entries that Chromium does not accept; `page.goBack()` does not, so that a run without a screen proves less.
 - `CLAUDE.md` — the rules every Claude session on this repository reads first.
@@ -148,7 +149,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   window of the drawing part in Chromium and lists what went wrong, and with `app` every tab of every role outside it
   (`tap-app.js`: a new tab needs its invented records there); with `tap`, `tob` and `apt` it types a value with a real keyboard and
   taps the next field or button with a real finger, and lists the taps that were lost; `old-drawings.cjs` reads the same drawings with an
-  earlier version and with this one and lists what differs, `checks.cjs` runs single files of checks, and
+  earlier version and with this one and lists what differs, `checks.cjs` runs single files of checks, `reach.js` says which buttons of the open windows no finger gets to (the tours use it), and
   `run-in-app.cjs` runs a script of one's own in the app and takes pictures. How to start each is in its first lines.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
