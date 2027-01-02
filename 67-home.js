@@ -91,6 +91,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:386, L:[
+    {ic:"\u2190", t:"Back goes one step, not out of the app", d:"The swipe from the left or right edge and the Back button close what lies on top: a question, a list, a window, a tool. Then they return to the page before, where you had been reading. On the first page a message comes before the app is left.", tab:"Dashboard", at:"Everywhere"},
+    {ic:"\u270D\uFE0F", t:"Nothing written is lost by it", d:"A form that was changed and not saved asks before it closes: Stay or Leave. A drawing asks as before.", tab:"Dashboard", at:"Every form opened from a list"}]},
   {v:385, L:[
     {ic:"\u{1F4C4}", t:"A PDF becomes a plan you can change", d:"A PDF printed from AutoCAD, Revit or the like comes in as lines, texts and layers, at its own scale. Girêk reads its walls, doors and windows, you check them, and rooms, racks and systems go on it in 2D and 3D. Several pages become the floors of a building.", tab:"Drawings", at:"A drawing, ⋯, Add a plan"},
     {ic:"\u{1F5A8}\uFE0F", t:"A scanned plan, as far as it goes", d:"The app says when a PDF is only a picture. It looks for walls, columns, doors and windows in it for you to correct; texts and furniture stay a picture.", tab:"Drawings", at:"A drawing, ⋯, Add a plan"},

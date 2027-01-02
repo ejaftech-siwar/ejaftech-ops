@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v385). Run from the package folder:
+// Girêk — browser test (v339 to v386). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push

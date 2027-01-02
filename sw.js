@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v385';
+const CACHE = 'ejaftech-v386';
+// v386: Back (the swipe from the edge) closes what lies on top, then goes a page back, and leaves the app last of all (165; 01, 02, 28, 32, 62, 67, 69, 158)
 // v385: a PDF plan comes in as lines that can be edited, a scan has its walls read from the picture, and what is drawn stays (162, 163, 164; 27, 28, 78, 80)
 // v384: the grid of a blank sheet is the drawing area of the printed sheet (28), the plan from photos says which wall of a room has no photo (158), doors of racks to choose, front and rear (42, 34, 59, 74)
 // v383: a tap on the next button or field right after typing is never lost (01), and the plan from photos is easier to fill in (158, 161)
@@ -186,7 +187,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["865a5c4d377094753b5e6991162ca40d",65914],
   "min/10-integrations.js":["adfb1f61225f870248be31c1278b9404",61252],
   "min/11-settings.js":["cb5fa7cf770c7736ef437f90b1fae818",74033],
-  "min/12-exports.js":["8d879cb495ab68681390d7fe4cdb260f",187755],
+  "min/12-exports.js":["5e64c3c0fc3b3b491d932f64c92f3a46",187755],
   "min/13-fieldops.js":["7bb2ff8a629671db2daaaacb0decad23",53030],
   "min/14-finance.js":["72cb0389956bb916454275bd3b58e5e8",107615],
   "min/15-invoicing.js":["625e63449f51e30f5a3a65d6f6ed98a2",39013],
@@ -205,8 +206,8 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["03cb1cc73f837e2724adb22df273e716",76319],
-  "min/165-back.js":["4466d557cfbdc298775cf31bbce3a820",15723],
+  "min/67-home.js":["09459cfc1a9108d745af7a9d441f609b",76869],
+  "min/165-back.js":["22a72ea6b6a80a148308257bbf24257f",15918],
   "min/28-dwg-editor.js":["7528455371b03a7edced91fd505e8ddc",131462],
   "min/29-dwg-export.js":["3d0bddf85dcdcdf04329d0a46150ed80",78529],
   "min/30-dwg-arch.js":["1883bcb9cb7cd519bd337d2538f14b50",43784],

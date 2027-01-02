@@ -192,6 +192,10 @@ async function gbAsk(changed, then, text){
 const _gbWinSig = {};
 function gbLeave(id, f, then){ const was = _gbWinSig[id]; return gbAsk(was !== undefined && was !== gbSig(f()), () => { delete _gbWinSig[id]; return then(); }); }
 
+// Signed in, in the app itself: the sign-in screen and a shared report have windows, but no pages to go back to
+function _gbIn(){ return typeof state !== "undefined" && !!state.user && !!state.profile && !window._shareMode; }
+function _gbPages(){ return _gbIn() ? Math.max(0, _gb.trail.length - 1) : 0; }
+
 // ── 3 · The pages one came through ──────────────────────────────────────────
 // Parts of a page chosen by its upper buttons count as pages too: [variable, the part shown when nothing was chosen, only when …]
 const GB_VIEWS = {
@@ -206,7 +210,7 @@ function _gbAt(t, v){ return {t, v, key:t + "|" + Object.values(v).join("|"), y:
 // Called at the end of every drawing of a page (renderTab, 01). The first page stays at the bottom; going there by
 // its own button begins anew. A page is never twice in the trail: coming to it again, it moves to the top.
 function gbPlace(){
-  if(typeof state === "undefined" || !state.user || !state.profile || !state.initialized || window._shareMode) return;
+  if(!_gbIn() || !state.initialized) return;
   const home = _gbHome(), T = _gb.trail, uid = String(state.profile.uid || state.user.uid || ""); if(!home) return;
   if(_gb.uid !== uid){ _gb.uid = uid; T.length = 0; }
   if(!T.length || T[0].t !== home) T.splice(0, T.length, _gbAt(home, {}));
@@ -228,14 +232,19 @@ function gbPageBack(){
 
 // ── The steps there are now, the topmost first ──────────────────────────────
 function _gbZ(el){ for(let n = el, k = 0; n && n.nodeType === 1 && k < 6; n = n.firstElementChild, k++){ const st = getComputedStyle(n); if(st.position === "fixed" || n !== el){ const z = parseInt(st.zIndex, 10); if(isFinite(z)) return z; if(st.position === "fixed") return 0; } } return 0; }
+// Windows lie on the page itself (children of body) or at the end of #content: a drawing of ten thousand lines is not searched for them
+function _gbFind(s){
+  if(/^#[\w-]+$/.test(s)){ const e = document.getElementById(s.slice(1)); return e ? [e] : []; }
+  const at = s.startsWith("#content ") ? document.getElementById("content") : document.body; return at ? [...at.children].filter(e => e.matches(s)) : [];
+}
 function gbWindows(){
-  const L = []; GB_WIN.forEach(W => document.querySelectorAll(W.s).forEach(el => { let on = true; try{ on = !W.on || W.on(el); }catch(e){ on = false; } if(on) L.push({W, el, z:_gbZ(el)}); }));
+  const L = []; GB_WIN.forEach(W => _gbFind(W.s).forEach(el => { let on = true; try{ on = !W.on || W.on(el); }catch(e){ on = false; } if(on) L.push({W, el, z:_gbZ(el)}); }));
   return L.sort((a, b) => b.z - a.z || (a.el.compareDocumentPosition(b.el) & 4 ? 1 : -1));
 }
 function gbSteps(){
   const out = [];
   gbWindows().forEach(q => { let I = []; try{ I = q.W.in ? q.W.in(q.el) : []; }catch(e){ console.warn("back", e); } I.forEach(s => out.push(s)); out.push({id:q.W.s, back:() => q.W.back(q.el)}); });
-  if(typeof state !== "undefined" && state.user && state.profile && !window._shareMode){
+  if(_gbIn()){
     const q = _gbFormSee(); if(q) out.push({id:"form " + q.key, back:() => gbAsk(_gbFormWas(q), () => { const T = _gb.trail, n = T.length, k = T[n - 1]; q.F.x(); if(q.F.up && T.length === n && T[n - 1] === k && n > 1 && T[n - 2].t === k.t) gbPageBack(); })});
   }
   return out;
@@ -248,7 +257,7 @@ async function gbStep(){
   const a = document.activeElement; if(a && a !== document.body && a.blur && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) try{ a.blur(); }catch(e){}
   const S = gbSteps();
   if(S.length){ try{ await S[0].back(); }catch(e){ console.error("back", S[0].id, e); } gbSoon(); return "window"; }
-  if(_gb.trail.length > 1){ gbPageBack(); gbSoon(); return "page"; }
+  if(_gbPages()){ gbPageBack(); gbSoon(); return "page"; }
   return "first";
 }
 // An Android phone says once that the next one leaves. In the browser of a computer, and on an iPhone, where no swipe
@@ -257,7 +266,7 @@ function gbDroid(){      // a tablet may call itself a computer: Chrome asks for
   const u = navigator.userAgent || ""; if(/Android/i.test(u)) return true;
   try{ return /Linux/i.test(u) && navigator.maxTouchPoints > 0 && matchMedia("(pointer:coarse)").matches; }catch(e){ return false; }
 }
-function gbGuard(){ return typeof state !== "undefined" && !!state.user && !!state.profile && !window._shareMode && gbDroid(); }
+function gbGuard(){ return _gbIn() && gbDroid(); }
 
 // ── The history ─────────────────────────────────────────────────────────────
 function _gbPush(n){ try{ while(_gb.h < n){ history.pushState({gb:_gb.h + 1}, ""); _gb.h++; } }catch(e){} }
@@ -267,9 +276,9 @@ function _gbGo(to){      // steps back over spare entries by itself
 }
 function gbSync(){
   const o = _gb.own; if(o){ if(Date.now() - o.at < 1200) return gbSoon(); _gb.own = null; }
-  const n = gbSteps().length + Math.max(0, _gb.trail.length - 1), g = gbGuard() ? 1 : 0;
+  const n = gbSteps().length + _gbPages(), g = gbGuard() ? 1 : 0;
   if(!n){
-    if(_gb.h > g){ if(!_gb.tm) _gb.tm = setTimeout(() => { _gb.tm = 0; if(Date.now() - _gb.down < 1500) return gbSoon(); if(!gbSteps().length && _gb.trail.length < 2) _gbGo(gbGuard() ? 1 : 0); else gbSync(); }, 240); }
+    if(_gb.h > g){ if(!_gb.tm) _gb.tm = setTimeout(() => { _gb.tm = 0; if(Date.now() - _gb.down < 1500) return gbSoon(); if(!gbSteps().length && !_gbPages()) _gbGo(gbGuard() ? 1 : 0); else gbSync(); }, 240); }
     else if(_gb.h < g && _gb.tap) _gbPush(g);
     return;
   }
@@ -293,7 +302,7 @@ function gbPop(st){
   if(k >= was) return gbSoon();                                  // forward again: nothing to bring back
   if(_sw) { _sw = null; const c = document.getElementById("content"); if(c) _swBack(c); }      // the finger that swiped the edge does not turn the page too
   const end = r => {
-    if(r !== "first"){ if(!gbSteps().length && _gb.trail.length < 2){ clearTimeout(_gb.tm); _gb.tm = 0; _gbGo(gbGuard() ? 1 : 0); } return; }      // all closed, on the first page: the spare entries go at once
+    if(r !== "first"){ if(!gbSteps().length && !_gbPages()){ clearTimeout(_gb.tm); _gb.tm = 0; _gbGo(gbGuard() ? 1 : 0); } return; }      // all closed, on the first page: the spare entries go at once
     if(!gbGuard()){ try{ history.go(-_gb.h - 1); }catch(e){} return; }      // closed a moment ago, its spare entries still there
     toast("Go back once more to leave Gir\u00eak", 2600); _gbGo(0);
   };
@@ -314,6 +323,8 @@ if(typeof MutationObserver === "function" && document.body) new MutationObserver
 }).observe(document.body, {childList:true});
 // The app starts on an entry of its own. Started anew on a spare one (Android had closed it with a window open, or the
 // page was loaded again), it goes back to the first.
+// A browser puts the page where it was scrolled when an entry was left: a window closed by Back would move the page under it.
+try{ history.scrollRestoration = "manual"; }catch(e){}
 try{ _gb.url = location.href; const s = history.state; if(s && Number.isInteger(s.gb)) _gb.h = s.gb; else history.replaceState(Object.assign({}, s, {gb:0}), ""); }catch(e){}
 window.addEventListener("load", () => setTimeout(gbSync, 0));
 Object.assign(window, {gbSteps, gbStep, gbSync, gbPlace, gbWindows});

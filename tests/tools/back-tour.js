@@ -29,7 +29,7 @@ window.BKT = (() => {
     {n:"a short list", go:() => { uiChoose("Pick", [{v:1, label:"One"}, {v:2, label:"Two"}]); }, s:".ui-dlg-wrap", x:".ui-dlg-b.cancel"},
     {n:"a long list", go:() => { uiChoose("Pick", [1, 2, 3, 4, 5, 6].map(v => ({v, label:"Choice " + v}))); }, s:".ui-dlg-wrap", x:".ui-dlg-b.ui-ch"},
     // windows over the pages
-    {n:"a document", go:() => { docShow(docOpen("TEST"), "<!DOCTYPE html><html><head><title>T</title></head><body>T</body></html>"); }, s:".dv", x:".dv .dv-ib"},
+    {n:"a document", go:() => { const V = docOpen("TEST"); V.asked = true; docShow(V, "<!DOCTYPE html><html><head><title>T</title></head><body>T</body></html>"); }, s:".dv", x:".dv .dv-ib"},
     {n:"a photo", go:() => { phOpen([PX_]); }, s:".phv", x:'.phv [data-a="close"]'},
     {n:"More", go:() => { toggleMoreSheet(true); }, s:"#moreSheet", x:"#moreScrim"},
     {n:"Quick add", go:() => { q("#fab").click(); }, s:"#fabSheet", x:"#fab"},

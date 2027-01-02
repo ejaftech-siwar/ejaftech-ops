@@ -65,7 +65,7 @@ if(at){
   ok(one.endsWith("control.html") && two.endsWith("out.html"), `control: an entry put back from inside a Back is passed over, and the second Back leaves, as in the app until v385 (${one.split("/").pop()}, ${two.split("/").pop()})`);
 }
 async function start(p){
-  await p.goto(base + "out.html"); await p.goto(base + "index.html"); await p.waitForSelector("#loginEmail", {timeout:30000}).catch(() => {});
+  await p.goto(base + "out.html"); await p.mouse.click(100, 300); await p.goto(base + "index.html"); await p.waitForSelector("#loginEmail", {timeout:30000}).catch(() => {});
   await p.evaluate(async () => { for(const k of Object.keys(APP_PARTS)) await loadPart(k); });
   await p.addScriptTag({path:path.join(ROOT, "tests/tools/back-tour.js")});
   await p.evaluate(() => { window.fbSave = fbSave = async () => "server"; window.print = () => {}; BKT.setup(); renderApp(); }); await sleep(500);
@@ -135,6 +135,10 @@ await p.evaluate(() => { if(typeof _dwE !== "undefined" && _dwE) _dwE.dirty = fa
   await tap("#bottomNav .bnav-it:nth-child(2)"); const a = (await here(p)).tab; await tap("#tabBar .tab:nth-child(2)"); const b = (await here(p)).tab; await tap("#bnavMore"); const m = (await here(p)).ids[0];
   await back(p, 200); const c = await here(p); await back(p, 200); const d = await here(p); await back(p, 300); const e = await here(p);
   ok(a !== "Dashboard" && b !== a && m === "#moreSheet" && !c.ids.length && c.tab === b && d.tab === a && e.tab === "Dashboard", `tapped by a finger: ${nav[1]}, ${b}, More; and back: ${c.tab}, ${d.tab}, ${e.tab}`);
+  await p.evaluate(() => { switchTab("Technical Report"); }); await sleep(200); await touch(p); await p.evaluate(() => window.scrollTo(0, 90)); await touch(p); await sleep(200); await p.evaluate(() => window.scrollTo(0, 420)); await sleep(200);
+  const y0 = await p.evaluate(() => Math.round(scrollY)); await p.evaluate(() => { uiChoose("Pick", [{v:1, label:"One"}]); }); await touch(p); await sleep(200); await back(p, 300); const y1 = await p.evaluate(() => Math.round(scrollY));
+  await p.evaluate(() => switchTab("Projects")); await touch(p); await sleep(250); await back(p, 400); const y2 = await p.evaluate(() => [state.tab, Math.round(scrollY)]);
+  ok(y0 > 100 && y1 === y0 && y2[0] === "Technical Report" && Math.abs(y2[1] - y0) < 3, `the page stays where one was reading when a list over it closes, and is found there again when one comes back (${y0}, ${y1}, ${y2[1]})`);
   await p.evaluate(() => { switchTab("Locations"); editLoc("c1"); }); await sleep(200); await touch(p); const f = "#content input[value='Place 1']", n = await p.locator(f).count();
   if(n){ await p.locator(f).first().scrollIntoViewIfNeeded(); await tap(f); await p.keyboard.type(" X"); await sleep(100); }
   await back(p, 200); const g = await here(p), v = await p.evaluate(() => locForm); await back(p, 250); const h = await here(p), w = await p.evaluate(() => [locForm, locEditId]);

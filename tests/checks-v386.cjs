@@ -56,6 +56,9 @@ await T("on a computer the first page has no message: one Back goes to the site 
   H.touch(); put("w"); H.touch(); H.press(); await zz(2); const a = open.length; await rest(); H.press(); return a === 0 && H.out && !said.length || J([a, H.out, said]);`, {desk:1});
 await T("the app started anew on an entry of a window that is gone goes back to its first entry by itself", `
   H.touch(); put("a", "b"); H.touch(); open = []; _gb.trail.length = 1; await rest(); return H.at() === 1 && _gb.h === 1 || J([H.at(), _gb.h]);`);
+await T("on the sign-in screen nothing of the person before is gone back to", `
+  ["Projects", "Assets"].forEach(t => { H.touch(); switchTab(t); }); H.touch(); state.user = null; state.profile = null; await rest(); const at = H.at(); H.press(); return at === 0 && H.out && state.tab === "Assets" || J([at, H.out, state.tab]);`);
+W("the page under a window stays where it was scrolled when Back closes the window", /history\.scrollRestoration = "manual"/.test(bk));
 W("only what Chrome itself takes for a touch counts as one: a key, a press, a lifted finger, not a scroll and not Shift", /\["pointerup", "mousedown", "click", "keydown"\]\.forEach/.test(bk) && /\^\(Escape\|Shift\|Control\|Alt/.test(bk) && /!e\.isTrusted/.test(bk) && !/"touchend"/.test(bare(bk)));
 W("the address is cleaned after a scanned code without losing the place in the history", /history\.replaceState\(history\.state,"",u\.pathname/.test(src("01-core.js")));
 
