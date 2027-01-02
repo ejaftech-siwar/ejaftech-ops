@@ -30,7 +30,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 const GB_SPARE = 6, GB_MOST = 34, GB_TRAIL = 12;       // Chromium keeps 50 entries for a tab
-const _gb = {h:0, url:"", tap:false, own:null, trail:[], uid:"", form:null, tm:0, q:0, q2:0, down:0};
+const _gb = {h:0, url:"", tap:false, said:false, own:null, trail:[], uid:"", form:null, tm:0, q:0, q2:0, down:0};
 
 // ── 1 · What can lie on top ─────────────────────────────────────────────────
 // s: where it stands in the document; on: whether it is really open; back: closes it as its own button does;
@@ -235,7 +235,7 @@ function _gbZ(el){ for(let n = el, k = 0; n && n.nodeType === 1 && k < 6; n = n.
 // Windows lie on the page itself (children of body) or at the end of #content: a drawing of ten thousand lines is not searched for them
 function _gbFind(s){
   if(/^#[\w-]+$/.test(s)){ const e = document.getElementById(s.slice(1)); return e ? [e] : []; }
-  const at = s.startsWith("#content ") ? document.getElementById("content") : document.body; return at ? [...at.children].filter(e => e.matches(s)) : [];
+  const at = s.startsWith("#content ") ? document.getElementById("content") : document.body; return at ? Array.from(at.children || []).filter(e => e.matches(s)) : [];
 }
 function gbWindows(){
   const L = []; GB_WIN.forEach(W => _gbFind(W.s).forEach(el => { let on = true; try{ on = !W.on || W.on(el); }catch(e){ on = false; } if(on) L.push({W, el, z:_gbZ(el)}); }));
@@ -267,6 +267,8 @@ function gbDroid(){      // a tablet may call itself a computer: Chrome asks for
   try{ return /Linux/i.test(u) && navigator.maxTouchPoints > 0 && matchMedia("(pointer:coarse)").matches; }catch(e){ return false; }
 }
 function gbGuard(){ return _gbIn() && gbDroid(); }
+// The entry one stands on when nothing is open on the first page: one is kept for the message, none once it was said and not touched since
+function _gbFloor(){ return gbGuard() && !_gb.said ? 1 : 0; }
 
 // ── The history ─────────────────────────────────────────────────────────────
 function _gbPush(n){ try{ while(_gb.h < n){ history.pushState({gb:_gb.h + 1}, ""); _gb.h++; } }catch(e){} }
@@ -275,10 +277,10 @@ function _gbGo(to){      // steps back over spare entries by itself
   _gb.own = {to, at:Date.now()}; try{ history.go(to - _gb.h); }catch(e){ _gb.own = null; }
 }
 function gbSync(){
-  const o = _gb.own; if(o){ if(Date.now() - o.at < 1200) return gbSoon(); _gb.own = null; }
-  const n = gbSteps().length + _gbPages(), g = gbGuard() ? 1 : 0;
+  const o = _gb.own; if(o){ if(Date.now() - o.at < (o.hit ? 200 : 1200)) return gbSoon(); _gb.own = null; }
+  const n = gbSteps().length + _gbPages(), g = n ? (gbGuard() ? 1 : 0) : _gbFloor();
   if(!n){
-    if(_gb.h > g){ if(!_gb.tm) _gb.tm = setTimeout(() => { _gb.tm = 0; if(Date.now() - _gb.down < 1500) return gbSoon(); if(!gbSteps().length && !_gbPages()) _gbGo(gbGuard() ? 1 : 0); else gbSync(); }, 240); }
+    if(_gb.h > g){ if(!_gb.tm) _gb.tm = setTimeout(() => { _gb.tm = 0; if(Date.now() - _gb.down < 1500) return gbSoon(); if(!gbSteps().length && !_gbPages()) _gbGo(_gbFloor()); else gbSync(); }, 240); }
     else if(_gb.h < g && _gb.tap) _gbPush(g);
     return;
   }
@@ -298,20 +300,25 @@ function gbPop(st){
     _gb.url = location.href; _gb.h = was + 1; try{ history.replaceState(Object.assign({}, st, {gb:_gb.h}), ""); }catch(e){} return gbSoon();      // an entry of a link inside the page (#…)
   }
   _gb.h = k; _gb.tap = false; _gb.url = location.href;
-  if(o){ if(k <= o.to) _gb.own = null; return gbSoon(); }
+  if(o){
+    // A Back of the person in the same moment as the app's own steps back: the browser lets it overtake them, and then
+    // drops them or lets them follow, or makes one way of both. It is a Back like any other and does its step, once.
+    if(k > o.to) o.hit = true;
+    else { _gb.own = null; if(k === o.to || o.hit) return gbSoon(); }
+  }
   if(k >= was) return gbSoon();                                  // forward again: nothing to bring back
   if(_sw) { _sw = null; const c = document.getElementById("content"); if(c) _swBack(c); }      // the finger that swiped the edge does not turn the page too
   const end = r => {
-    if(r !== "first"){ if(!gbSteps().length && !_gbPages()){ clearTimeout(_gb.tm); _gb.tm = 0; _gbGo(gbGuard() ? 1 : 0); } return; }      // all closed, on the first page: the spare entries go at once
+    if(r !== "first"){ _gb.said = false; if(!gbSteps().length && !_gbPages()){ clearTimeout(_gb.tm); _gb.tm = 0; _gbGo(_gbFloor()); } return; }      // all closed, on the first page: the spare entries go at once
     if(!gbGuard()){ try{ history.go(-_gb.h - 1); }catch(e){} return; }      // closed a moment ago, its spare entries still there
-    toast("Go back once more to leave Gir\u00eak", 2600); _gbGo(0);
+    _gb.said = true; toast("Go back once more to leave Gir\u00eak", 2600); _gbGo(0); gbSoon();
   };
   gbStep().then(end, e => console.error("back", e));
 }
 window.addEventListener("popstate", e => gbPop(e.state));
 ["pointerup", "mousedown", "click", "keydown"].forEach(n => window.addEventListener(n, e => {
   if(!e.isTrusted || (n === "keydown" && /^(Escape|Shift|Control|Alt|AltGraph|Meta|CapsLock|NumLock|ScrollLock|Fn)$/.test(e.key))) return;      // what Chrome does not count as a touch either
-  _gb.tap = true; if(n !== "mousedown") _gb.down = 0; gbSoon();
+  _gb.tap = true; _gb.said = false; if(n !== "mousedown") _gb.down = 0; gbSoon();
 }, {capture:true, passive:true}));
 window.addEventListener("pointerdown", () => { _gb.down = Date.now(); }, {capture:true, passive:true});
 window.addEventListener("pointercancel", () => { _gb.down = 0; }, {capture:true, passive:true});

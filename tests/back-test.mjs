@@ -31,7 +31,7 @@ const fails = [], errors = [], ok = (c, t) => { console.log((c ? "  \u2713 " : "
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const UA = {phone:"Mozilla/5.0 (Linux; Android 16; Phone) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"};
 async function open(android){
-  const c = await browser.newContext({viewport:{width:402, height:780}, deviceScaleFactor:1, isMobile:true, hasTouch:true, serviceWorkers:"block", ...(android ? {userAgent:UA.phone} : {})});
+  const c = await browser.newContext({viewport:{width:402, height:780}, deviceScaleFactor:1, isMobile:true, hasTouch:true, serviceWorkers:"block", ...(android ? {userAgent:UA.phone} : {isMobile:false, hasTouch:false})});
   await c.route(u => u.hostname !== "127.0.0.1" && !/three\.min\.js/.test(u.href), r => r.abort());
   if(THREE) await c.route(/three\.min\.js/, r => r.fulfill({path:THREE, contentType:"text/javascript"}));
   const p = await c.newPage(); p.on("dialog", d => d.accept("1").catch(() => {}));
@@ -53,6 +53,7 @@ async function back(p, ms){
   while(Date.now() - t < 1500 && await h() === was) await sleep(20); await sleep(ms || 60);
 }
 const here = async p => p.url().includes("/index.html") ? p.evaluate(() => ({tab:state.tab, ids:BKT.ids(), place:BKT.place(), h:_gb.h, msg:(document.getElementById("toast") || {}).textContent || ""})).catch(() => ({tab:"OUT"})) : {tab:"OUT"};
+const quiet = p => p.evaluate(() => { const e = document.getElementById("toast"); if(e) e.textContent = ""; });      // the message of before is not taken for the one that comes
 const touch = async p => { await p.keyboard.press("F9"); await sleep(25); };      // a sign of the person that does nothing in the app
 
 const t0 = Date.now();
@@ -68,7 +69,8 @@ async function start(p){
   await p.goto(base + "out.html"); await p.mouse.click(100, 300); await p.goto(base + "index.html"); await p.waitForSelector("#loginEmail", {timeout:30000}).catch(() => {});
   await p.evaluate(async () => { for(const k of Object.keys(APP_PARTS)) await loadPart(k); });
   await p.addScriptTag({path:path.join(ROOT, "tests/tools/back-tour.js")});
-  await p.evaluate(() => { window.fbSave = fbSave = async () => "server"; window.print = () => {}; BKT.setup(); renderApp(); }); await sleep(500);
+  await p.evaluate(() => { window.fbSave = fbSave = async () => "server"; window.print = () => {}; window.__log = []; const go = history.go.bind(history), t0 = Date.now(); history.go = n => { __log.push(`${Date.now() - t0} go(${n}) at ${_gb.h}`); go(n); };
+    window.addEventListener("popstate", e => { __log.push(`${Date.now() - t0} at ${e.state && e.state.gb}, was ${_gb.h}${_gb.own ? ", own " + JSON.stringify(_gb.own.to) : ""}`); }, true); BKT.setup(); renderApp(); }); await sleep(500);
 }
 await start(p);
 
@@ -92,22 +94,34 @@ for(let i = 0; i < N; i++){
       } else await back(p);
       const d = await here(p); if(d.tab === "OUT"){ why.push("LEFT THE APP"); bad.push(`${c.n} [${way}]: ${why.join("; ")}`); await start(p); continue; }
       if(JSON.stringify(d.ids) !== JSON.stringify(a.ids)) why.push(`left ${JSON.stringify(d.ids)}, not ${JSON.stringify(a.ids)}`); if(d.place !== a.place && d.place !== c.left) why.push(`on ${d.place}, not ${a.place}`);
-      if(!d.ids.length){ await back(p, 160); const e = await here(p); if(e.tab === "OUT") why.push("the next Back LEFT THE APP"); else if(d.tab !== "Dashboard" ? e.place === d.place : !/once more/.test(e.msg)) why.push(`the next Back did nothing on ${d.place}`); if(e.tab === "OUT") await start(p); }
+      if(!d.ids.length){ await quiet(p); await back(p, 160); const e = await here(p); if(e.tab === "OUT") why.push("the next Back LEFT THE APP"); else if(d.tab !== "Dashboard" ? e.place === d.place : !/once more/.test(e.msg)) why.push(`the next Back did nothing on ${d.place}`); if(e.tab === "OUT") await start(p); }
     }catch(e){ why.push("ERR " + String(e.message).slice(0, 240)); if(!p.url().includes("/index.html")) await start(p); }
-    if(why.length) bad.push(`${c.n} [${way}]: ${why.join("; ")}`);
+    if(why.length) bad.push(`${c.n} [${way}]: ${why.join("; ")} \u00B7 ${await p.evaluate(() => __log.slice(-6).join(" | ")).catch(() => "")}`);
   }
 }
 bad.forEach(t => console.log("    " + t));
 ok(!bad.length && tried > (only ? 0 : 120), `${N} places, ${tried} ways out of them, ${asked} questions before something written is lost: one step each, and the next Back goes one further (${bad.length} did not)`);
 
 console.log("Many in a row, with no touch in between");
-await p.evaluate(() => { const e = document.getElementById("toast"); if(e) e.textContent = ""; return BKT.clear(); }); await touch(p);
+await quiet(p); await p.evaluate(() => BKT.clear()); await touch(p);
 const steps = [() => switchTab("Projects"), () => { window._projView = "add"; render(); }, () => switchTab("Finance"), () => { window._finView = "quotes"; window.__navFade = true; render(); }, () => quoNew(), () => newsOpen(), () => { uiChoose("Pick", [1, 2, 3, 4, 5, 6].map(v => ({v, label:"Choice " + v}))); }];
 for(const f of steps){ await p.evaluate(`(${f})()`); await touch(p); }
 const seen = []; let end = -1;
 for(let k = 1; k <= 12; k++){ await back(p, 200); const s = await here(p); seen.push(s.tab === "OUT" ? "OUT" : (s.ids[0] || s.place) + (/once more/.test(s.msg) ? " (once more)" : "")); if(s.tab === "OUT"){ end = k; break; } }
 const want = [".hx-ov,.ga", "form Finance", "Finance|quotes", "Finance|pl", "Projects|add", "Projects|list", "Dashboard|", "Dashboard| (once more)", "OUT"];
 ok(JSON.stringify(seen) === JSON.stringify(want), `a list, a window, a form, two parts of Finance, two of Projects and the first page, then the message, then out: ${seen.join(" \u203A ")}`);
+
+console.log("Back in the moment in which the app takes its spare entries away");
+{
+  await start(p); await touch(p); const lost = [], at0 = []; let n = 0;
+  for(let ms = 150; ms <= 330; ms += 12){
+    await p.evaluate(() => { uiChoose("Pick", [{v:1, label:"One"}]); }); await touch(p); await sleep(120); await quiet(p);
+    await p.evaluate(() => { [...document.querySelectorAll(".ui-dlg-wrap")].find(x => !x._gone).querySelector(".cancel").click(); }); await touch(p); await sleep(ms); if(at) click(...at); else await p.goBack({waitUntil:"commit", timeout:1500}).catch(() => {});
+    await sleep(420); n++; const s = await here(p); if(s.tab === "OUT"){ lost.push(ms + ": OUT"); await start(p); await touch(p); continue; } at0.push(s.h);
+    if(!/once more/.test(s.msg)) lost.push(`${ms}: ${s.h} \u00B7 ${await p.evaluate(() => __log.slice(-5).join(" | "))}`);
+  }
+  lost.forEach(t => console.log("    " + t)); ok(!lost.length && at0.every(h => h === 0), `none of ${n} Backs is lost, at any moment after a window closed by its own button (${lost.length} were; ${[...new Set(at0)]})`);
+}
 
 console.log("A drawing with something not saved");
 await start(p); await touch(p); await p.evaluate(() => switchTab("Drawings")); await touch(p); await p.evaluate(async () => { await dwOpen("1"); _dwE.dirty = true; }); await touch(p);

@@ -24,14 +24,14 @@ ctx.__hist = () => {
   H.run = () => { while(due.length){ const d = due.shift(); if(i + d < 0) continue; i += d; on = false; fire(); } };
   H.touch = () => { on = true; E.forEach(e => { e.skip = false; }); ctx.__touch(); H.run(); };
   H.press = () => { let j = i - 1; while(j >= 0 && E[j].skip) j--; if(j < 0){ H.out = true; return; } i = j; on = false; fire(); };
-  H.at = () => i; return H;
+  H.at = () => i; H.due = due; return H;
 };
 const PRE = `const J = x => JSON.stringify(x), zz = ms => new Promise(r => setTimeout(r, ms));
   const H = __hist(), k0 = {h:history, s:gbSteps, t:toast, u:state.user, p:state.profile, i:state.initialized, tab:state.tab, g:getTabs, sw:switchTab, n:navigator.userAgent, rt:renderTab}; let open = [], said = [], log = [];
   history = window.history = H.api; H.api.replaceState({gb:0}); gbSteps = () => open.map(o => ({id:o.id, back:() => { log.push(o.id); return o.back ? o.back() : void open.splice(open.indexOf(o), 1); }}));
   toast = t => { said.push(t); }; navigator.userAgent = X && X.desk ? "Mozilla/5.0 (Windows NT 10.0)" : "Mozilla/5.0 (Linux; Android 16)"; state.user = {uid:"t"}; state.profile = {uid:"t", role:"admin"}; state.initialized = true; state.tab = "Dashboard";
   getTabs = () => ["Dashboard", "Projects", "Assets", "Finance"]; switchTab = t => { state.tab = t; gbPlace(); }; renderTab = () => { gbPlace(); };
-  Object.assign(_gb, {h:0, url:location.href, tap:false, own:null, trail:[], uid:"", form:null, down:0}); clearTimeout(_gb.tm); _gb.tm = 0; __touch = () => { _gb.tap = true; gbSync(); }; gbPlace();
+  Object.assign(_gb, {h:0, url:location.href, tap:false, said:false, own:null, trail:[], uid:"", form:null, down:0}); clearTimeout(_gb.tm); _gb.tm = 0; __touch = () => { _gb.tap = true; _gb.said = false; gbSync(); }; gbPlace();
   const rest = async () => { await zz(5); gbSync(); await zz(300); H.run(); await zz(5); }, put = (...ids) => { ids.forEach(id => open.unshift(typeof id === "string" ? {id} : id)); gbSync(); };`;
 const POST = ` } finally { clearTimeout(_gb.tm); clearTimeout(_gb.q); clearTimeout(_gb.q2); _gb.tm = _gb.q = 0; history = window.history = k0.h; gbSteps = k0.s; toast = k0.t; navigator.userAgent = k0.n; state.user = k0.u; state.profile = k0.p; state.initialized = k0.i; state.tab = k0.tab; getTabs = k0.g; switchTab = k0.sw; renderTab = k0.rt; Object.assign(_gb, {h:0, trail:[], uid:"", own:null}); }`;
 const T = async (title, code, x) => { ctx.__x = x || null; let r; try{ r = await vm.runInContext(`(async function(){ const X = __x; ${PRE} try{ ${code} ${POST} })()`, ctx); }catch(e){ r = "ERR " + (e && e.stack || e); } W(title, r === true, typeof r === "string" ? r : JSON.stringify(r)); };
@@ -54,6 +54,11 @@ await T("something that opens by itself, with no touch since the last Back, neve
   H.touch(); switchTab("Projects"); H.touch(); switchTab("Assets"); H.touch(); H.press(); await zz(2); put("news"); const n = H.bare; H.press(); await zz(2); const a = log.join(); H.press(); await zz(2); return n === 0 && a === "news" && state.tab === "Dashboard" && !H.out || J([n, a, state.tab, H.out]);`);
 await T("on a computer the first page has no message: one Back goes to the site before", `
   H.touch(); put("w"); H.touch(); H.press(); await zz(2); const a = open.length; await rest(); H.press(); return a === 0 && H.out && !said.length || J([a, H.out, said]);`, {desk:1});
+for(const how of ["follow it", "are dropped for it", "and it become one way"]) await T("a Back in the very moment the app takes its spare entries away is not lost, when these " + how + ": the message comes, and the next Back leaves", `
+  H.touch(); put("w"); H.touch(); open = []; H.touch(); await zz(260); const d = H.due.length, h0 = H.at();
+  if(X === "follow it"){ H.press(); H.run(); } else if(X === "are dropped for it"){ H.due.length = 0; H.press(); } else { const k = H.due[0]; H.due[0] = k - 1; H.run(); }
+  await zz(2); const a = said.length; await zz(260); gbSync(); await rest(); const at = H.at(); H.touch(); put("again"); H.touch(); await zz(5); H.press(); await zz(2); const b = open.length; await rest(); const n = said.length; H.press(); await zz(2); await rest(); const c = said.length; H.press();
+  return d === 1 && h0 > 3 && a === 1 && at === 0 && b === 0 && n === 1 && c === 2 && H.out && H.bare === 0 || J([d, h0, a, at, b, n, c, H.out, H.bare]);`, how);
 await T("the app started anew on an entry of a window that is gone goes back to its first entry by itself", `
   H.touch(); put("a", "b"); H.touch(); open = []; _gb.trail.length = 1; await rest(); return H.at() === 1 && _gb.h === 1 || J([H.at(), _gb.h]);`);
 await T("on the sign-in screen nothing of the person before is gone back to", `

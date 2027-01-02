@@ -19,6 +19,55 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v386 — 2027-01-02
+Built on v385. No new rule, no new APK. One new file of the app: `165-back.js`.
+
+### Why
+The swipe from the left or right edge of the phone left the app at once, from whatever list or window one was in. It has to go out of them one at a time.
+
+To a page in a browser that swipe and the Back button are one thing: one entry back in the history of the tab. Until v385:
+- pages, parts of pages, forms opened from a list, questions and choice lists had no entry. Back from any of them left the app;
+- some windows had an entry (documents, the editor, the 3D view, layers of the home page), and put it back from inside the Back itself when they stayed open. Chrome does not accept such an entry: its Back passes over every entry a page added without a touch since the last Back, and over all other entries of the page with it. So the second swipe left the app. The browser test did not see it, because the Back of the test tool does not follow that rule.
+
+### 1. What Back does now, everywhere in the app (165)
+One step each time, in this order:
+1. it closes what lies on top, as its own ✕ or Cancel does: a question, a choice list, a window, a card, a full-screen tool, then what is under it;
+2. inside the drawing editor and the 3D view it first lets go of what is in hand: a line half drawn, what is picked, the tool, a card, the strip of buttons, the walk or the vehicle, the trial of the systems; then the view closes, then the drawing;
+3. a form that was opened from a list goes back to its list;
+4. it returns to the page before, also between parts of a page (Finance, Projects, Assets, Technical Report and others), to where one had been reading. The last twelve pages are remembered; a page is in the row once;
+5. on the first page, on Android, the first Back shows "Go back once more to leave Girêk" and the next one leaves. On a computer and an iPhone it goes to the site before, as on any page, without the message.
+
+A window closed by its own button leaves nothing behind that a Back would have to be spent on.
+
+### 2. Nothing written is lost
+- Where the app asked before closing, it asks (a drawing not saved, a film not kept, the plan from photos).
+- New: a form in which something was changed and not saved asks "Leave without saving?", with Stay and Leave, when Back would close it. Back on that question means Stay. Its own Cancel button works as before, without a question.
+- A value typed in a panel of the editor is kept before its panel closes.
+
+### 3. Changed with it
+- A finger that comes from the outer 28 px of the screen does not turn the page to the next tab any more: that one is the phone's Back. A swipe across the page works as before.
+- A floor that was opened from its building goes back to the building, by Back and by its ← too. Until now it went back to the list of drawings.
+- Only `165` speaks to the history of the browser. The entries that documents (02), the editor (28), the 3D view (32), layers of a drawing (62, 158), the home page (67) and buildings (69) kept of their own are gone.
+- The browser no longer moves the page by itself after a Back (`history.scrollRestoration`).
+
+### What was tried
+- **A real Back.** `tests/back-test.mjs` runs in Chromium with a window on a screen without a monitor, and the mouse of the system presses the Back button of the browser itself, which follows the rule above. A small page first proves that it does: built the old way, the second Back leaves it. Then 80 places (windows, lists, forms, pages and parts of them) are opened, left by Back, by their own button, and with something written in them: each time one step, and the next Back one further. Then many on top of each other to the last, a drawing not saved with Back three times without a touch, the 3D view with a walk, a card and a question, the trial of the systems, a finger and a keyboard instead of a mouse, swipes from both edges and across the page, and the same on a computer.
+- The same 80 places in a page without a screen (jsdom), and `tests/checks-v386.cjs`, 32 checks with a history that follows the rule of Chromium. They also fail when a window, a form with a Cancel or a row of buttons is added to the app and forgotten in `165`.
+
+**Where this comes from**
+- Chromium, `docs/history_manipulation_intervention.md`: which entries the Back of the browser passes over, and what counts as a touch.
+- Android Developers, "Tasks and the back stack": Back on the first screen of an app puts it in the background from Android 12 on, and ends it before. The message on the first page is a habit of many Android apps, not a rule of Android.
+
+### Checks whose expected value changed
+The place that answers Back is another one, so five older checks look there: `checks-v344` (a document closes by Back), `checks-v347` (one layer over the home page; a profile over a drawing), `checks-v350` (Back in the review of devices), `checks-v351` (going to another floor asks once), `checks-v383` (Back in the plan from photos keeps what was typed). What they ask for is the same.
+
+### Known limits
+- Not tried on a real phone yet: the swipe itself, the arrow Android draws at the edge, and the app installed on the home screen. To the page they are the same Back as the button that was tried.
+- Opened anew and not touched yet, the first Back leaves the app: Chrome accepts no entry before the first touch. Nothing is open at that moment.
+- Not tried on an iPhone, where the swipe from the right edge goes forward and not back.
+- After more than thirty Backs without one touch in between, the browser may leave.
+- A file picker, the camera and the print window belong to the phone; Back closes them by itself and they are no step of the app.
+
 ## v385 — 2027-01-02
 Built on v384. No new rule, no new APK. Three new files: `162-dwg-pdflines.js`, `163-dwg-scanlines.js`, `164-dwg-pdfplan.js`.
 
