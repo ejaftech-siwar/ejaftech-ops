@@ -206,8 +206,25 @@ async function pdlPage(lib, pdf, no, say){
     if(best && bd > 1.2 * fs) best = null; if(best && best.out) return;
     D.T.push({s, x:m[4], y:m[5], h:fs * 0.716, r:Math.atan2(m[1], m[0]) * 180 / Math.PI, w:(Number(t.width) || 0) * PDL_MM * uu, c:best ? best.c : 0, l:best ? best.l : -1, hid:best ? best.hid : 0});
   });
-  try{ page.cleanup(); }catch(e){}
+  D.T = _pdlWords(D.T); try{ page.cleanup(); }catch(e){}
   return D;
+}
+// Many programs write a text letter by letter, or word by word. What stands on one line, in one size and colour, with no more than
+// a space between, is one text. Arabic and Kurdish letters come as the shapes they have in a word, drawn from the right: they
+// become letters again, in the order they are read.
+function _pdlWords(T){
+  const rtl = s => /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/.test(s), M = new Map(), out = [];
+  T.forEach(t => { const a = t.r * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a); t.a = t.x * ux + t.y * uy; t.q = -t.x * uy + t.y * ux; const k = [Math.round(t.r * 2), Math.round(t.h * 20), t.c, t.l, t.hid ? 1 : 0].join(); if(!M.has(k)) M.set(k, []); M.get(k).push(t); });
+  const join = R => {
+    const t = R[0], e = R[R.length - 1], ar = R.some(q => rtl(q.s)), nf = s => s.replace(/[\ufb50-\ufdff\ufe70-\ufefc]+/g, z => { const n = z.normalize("NFKC"); return n; }); let L = R;
+    if(ar){ L = []; let i = R.length - 1; while(i >= 0){ if(rtl(R[i].s) || !/[0-9A-Za-z]/.test(R[i].s)){ L.push(R[i--]); continue; } let j = i; while(j > 0 && !rtl(R[j - 1].s)) j--; for(let z = j; z <= i; z++) L.push(R[z]); i = j - 1; } }
+    let s = ""; L.forEach((q, i) => { if(i){ const p = L[i - 1], g = Math.max(q.a - (p.a + p.w), p.a - (q.a + q.w)); if(g > 0.22 * t.h && !/ $/.test(s)) s += " "; } s += nf(q.s); }); const o = Object.assign({}, t, {s:s.replace(/\s+/g, " ").trim(), w:e.a + e.w - t.a}); delete o.a; delete o.q; out.push(o);
+  };
+  M.forEach(A => {
+    A.sort((p, q) => p.q - q.q); for(let i = 0; i < A.length;){ let j = i + 1; while(j < A.length && A[j].q - A[j - 1].q < 0.06 * A[i].h && A[j].q - A[i].q < 0.2 * A[i].h) j++; const L = A.slice(i, j).sort((p, q) => p.a - q.a); i = j;
+      let R = [L[0]]; for(let z = 1; z < L.length; z++){ const p = R[R.length - 1], g = L[z].a - (p.a + p.w), few = Math.min(p.s.length, L[z].s.length) <= 2 || (rtl(p.s) && rtl(L[z].s)); if(p.w > 0 && g > -0.3 * p.h && g < (few ? 0.5 : 0.42) * p.h && !(p.s === L[z].s && g < -0.1 * p.h)) R.push(L[z]); else { join(R); R = [L[z]]; } } join(R); }
+  });
+  return out;
 }
 function _pdlNote(D){ let i = D.L.findIndex(l => l.n === "PDF comments"); if(i < 0) i = D.L.push({n:"PDF comments", on:true}) - 1; return i; }
 
@@ -342,11 +359,13 @@ function _pdlTidy(D, o){
       var th = Math.atan2(dy, dx); if(th < -1e-4) th += Math.PI; if(th >= Math.PI - 1e-4) th -= Math.PI; g.th = th;
     });
     // from one stroke to the next along the line that they make together, as long as the gaps are a dash's
-    var ET = new Map(), ec = 3, put = function(g, e){ var k = Math.floor(g.v[2 * e] / ec) + "," + Math.floor(g.v[2 * e + 1] / ec) + g.ks, A = ET.get(k); if(!A) ET.set(k, A = []); A.push([g, e]); };
-    var strokes = Q.filter(function(g){ return g.L != null; }); strokes.forEach(function(g){ g.ks = "|" + g.l + "|" + g.c + "|" + Math.round(g.w * 100); put(g, 0); put(g, 1); });
+    // kept by place, by kind (layer, colour, width) and by direction: of a page full of lines only the few that can go on are looked at
+    var ET = new Map(), ec = 3, KS = new Map(), DB = 60, cell = function(x, y, kn, b){ return ((Math.floor(x / ec) + 4096) * 16384 + Math.floor(y / ec) + 4096) * 65536 + (kn * (DB + 1) + b) % 65536; }, put = function(g, e){ var k = cell(g.v[2 * e], g.v[2 * e + 1], g.ks, g.dot ? DB : Math.min(DB - 1, Math.floor(g.th / Math.PI * DB))), A = ET.get(k); if(!A) ET.set(k, A = []); A.push([g, e]); };
+    var strokes = Q.filter(function(g){ return g.L != null; }); strokes.forEach(function(g){ var n = "|" + g.l + "|" + g.c + "|" + Math.round(g.w * 100), i = KS.get(n); if(i === undefined) KS.set(n, i = KS.size); g.ks = i; put(g, 0); put(g, 1); });
     function next(ex, ey, ux, uy, ks, used){
-      var best = null, bd = 9.01, seen = new Set(); for(var t = 0; t <= 9; t += 1.5) for(var a = -1; a < 2; a++) for(var b = -1; b < 2; b++){ var k = (Math.floor((ex + ux * t) / ec) + a) + "," + (Math.floor((ey + uy * t) / ec) + b) + ks; if(seen.has(k)) continue; seen.add(k); var A = ET.get(k); if(!A) continue;
-        for(var q = 0; q < A.length; q++){ var g = A[q][0], e = A[q][1]; if(g.off || used.has(g)) continue; var dx = g.v[2 * e] - ex, dy = g.v[2 * e + 1] - ey, f = dx * ux + dy * uy; if(f < 0.12 || f >= bd) continue; if(Math.abs(-dx * uy + dy * ux) > 0.06 + 0.004 * f) continue; var o = 1 - e, hx = g.v[2 * o] - ex, hy = g.v[2 * o + 1] - ey, h = hx * ux + hy * uy; if(h < f - 0.01 || Math.abs(-hx * uy + hy * ux) > 0.06 + 0.004 * h + (g.dot ? 0.1 : 0)) continue; bd = f; best = [g, e]; } }
+      var best = null, bd = 9.01, th = Math.atan2(uy, ux); if(th < 0) th += Math.PI; if(th >= Math.PI) th -= Math.PI; var tb = Math.min(DB - 1, Math.floor(th / Math.PI * DB)), TB = [tb, (tb + 1) % DB, (tb + DB - 1) % DB, DB];
+      for(var t = 0, lx = NaN, ly = NaN, mx = NaN, my = NaN; t <= 9.2; t += 0.5){ if(best && t > bd + 0.6) break; for(var sd = -1; sd < 2; sd += 2){ var X = ex + ux * t - uy * 0.2 * sd, Y = ey + uy * t + ux * 0.2 * sd, cx = Math.floor(X / ec), cy = Math.floor(Y / ec); if((cx === lx && cy === ly) || (cx === mx && cy === my)) continue; mx = lx; my = ly; lx = cx; ly = cy; for(var tq = 0; tq < 4; tq++){ var A = ET.get(cell(X, Y, ks, TB[tq])); if(!A) continue;
+        for(var q = 0; q < A.length; q++){ var g = A[q][0], e = A[q][1]; if(g.off || used.has(g)) continue; var dx = g.v[2 * e] - ex, dy = g.v[2 * e + 1] - ey, f = dx * ux + dy * uy; if(f < 0.12 || f >= bd) continue; if(Math.abs(-dx * uy + dy * ux) > 0.06 + 0.004 * f) continue; var o = 1 - e, hx = g.v[2 * o] - ex, hy = g.v[2 * o + 1] - ey, h = hx * ux + hy * uy; if(h < f - 0.01 || Math.abs(-hx * uy + hy * ux) > 0.06 + 0.004 * h + (g.dot ? 0.1 : 0)) continue; bd = f; best = [g, e]; } } } }
       return best;
     }
     strokes.slice().sort(function(a, b){ return b.L - a.L; }).forEach(function(g0){
@@ -556,4 +575,4 @@ function pdlDxf(m, frames){
   g(0, "ENDSEC"); g(0, "EOF"); return a.join("\n") + "\n";
 }
 
-Object.assign(window, {pdlPage, pdlKind, pdlTidy, _pdlTidy, _pdlScale, pdlLayers, pdlModel, pdlDxf});
+Object.assign(window, {_pdlWords, pdlPage, pdlKind, pdlTidy, _pdlTidy, _pdlScale, pdlLayers, pdlModel, pdlDxf});

@@ -784,7 +784,7 @@ async function dwBigOpen(did, src, x){
   B.ext = _dwBigExt(B);
   const span = B.ext ? Math.max(B.ext[2] - B.ext[0], B.ext[3] - B.ext[1]) : 0;
   B.unit = DW_INSUNITS[sc.hdr.ins] || (span >= 5000 ? "mm" : span >= 400 ? "cm" : "m");
-  dwShInit(B);
+  dwShInit(B); if(x.fromPdf) B.keep.delete("PDF page edge");      // v385: the edges of the pages say where each drawing ends, and stay out
   if(B.fl){                                                             // v351: each drawing looked at whole: where it ends, its lift, stairs and columns
     B.busy = true; B.stage = `Looking at the ${B.fl.length} drawings`;
     try{ await dwShFine(B.S, B.fl, [...B.keep], (DW_UNITS[B.unit] || DW_UNITS.mm).upm); }catch(e){ if(_dwBig !== B) return; }

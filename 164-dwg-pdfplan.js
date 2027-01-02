@@ -18,7 +18,13 @@ const _dwPdN = v => Number(v).toLocaleString("en-GB"), _dwPdPl = (n, a, b) => `$
 function dwPdHost(did){
   const d = _dwE && _dwE.id === did ? _dwE.d : (state.drawings || []).find(x => x.id === did); if(!d) return {d:null, has:false, upm:0};
   const has = (d.items || []).length + (d.cables || []).length + (d.zones || []).length + (d.notes || []).length > 0 || dwHasArch(d);
-  return {d, has, upm:dwUpm(d) || 0, bg:d.bg && d.bg.fid ? d.bg : null};
+  const own = dwPdOwn(did); return {d, has:has || !!(own && own.ents.length), own:own ? own.ents.length : 0, upm:dwUpm(d) || 0, bg:d.bg && d.bg.fid ? d.bg : null};
+}
+// What a person added with the CAD tools to the plan that lies there now: {ents, m: the plan they stand in}. It is theirs, not the plan's, and stays.
+let _dwPdOwnC = null;
+function dwPdOwn(did){
+  const E = _dwE && _dwE.id === did ? _dwE : null, C = E && E.bg && E.bg.cad; if(!C) return null; const c = E.d.cad, k = (c && c.k) || ""; if(_dwPdOwnC && _dwPdOwnC.base === C.base && _dwPdOwnC.k === k) return _dwPdOwnC;
+  const m = dwCadBake(C.base, c); return _dwPdOwnC = {base:C.base, k, m, ents:m.ents.filter(e => /^n[0-9a-z]{9,}(_\d+)?$/.test(String(e.id)))};      // the ids that dwCadNewId gives (35)
 }
 // A picture of w by h points that comes under what is drawn: over the picture of the same shape that lies there now, or round the middle of it, in the drawing's own units.
 function dwPdUnder(did, w, h){
@@ -47,6 +53,8 @@ async function dwPdRead(I, no, quiet){
     say("Putting the lines together…"); P.R = await pdlTidy(D, {}); P.S = _pdlScale(P.R); P.cnt = P.R.E.length; P.txt = P.R.T.length;
     if(!P.cnt) P.k = K.share > 0.15 ? "scan" : "none";
   }
+  // letters that a scanner has put unseen over its picture can name the scale
+  if(P.k === "scan" && D.T.length) P.S = _pdlScale({w:D.w, h:D.h, E:[], T:D.T.map(t => Object.assign({}, t, {hid:0}))}).filter(q => q.by === "text");
   try{ const page = await I.pdf.getPage(no), v1 = page.getViewport({scale:1}), vp = page.getViewport({scale:Math.min(4, 720 / Math.max(v1.width, v1.height))}), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(vp.width)); cv.height = Math.max(1, Math.round(vp.height)); const cx = cv.getContext("2d"); cx.fillStyle = "#FFFFFF"; cx.fillRect(0, 0, cv.width, cv.height); await page.render({canvasContext:cx, viewport:vp}).promise; P.pic = cv.toDataURL("image/jpeg", 0.75); }catch(e){ P.pic = ""; }
   I.pg.set(no, P); return P;
 }
@@ -70,10 +78,10 @@ function dwPdScale(I){
 const _dwPdNn = N => "1:" + (Math.abs(N - Math.round(N)) < 0.005 ? Math.round(N) : dwRound(N, 1));
 // What the page is, in plain words.
 function _dwPdKind(P){
-  const pc = Math.round(100 * P.share);
-  if(P.k === "lines") return ["ok", "Real lines", `${_dwPdPl(P.cnt, "line or shape", "lines and shapes")} and ${_dwPdPl(P.txt, "text")} were read from this page. They come in as objects that you can change, as from a DWG.`];
-  if(P.k === "both") return ["ok", "Real lines, over a picture", `${_dwPdPl(P.cnt, "line or shape", "lines and shapes")} and ${_dwPdPl(P.txt, "text")} can be changed after the import. The picture, ${pc}% of the page, does not come in with them: if it is the plan itself, choose the picture below.`];
-  if(P.k === "scan") return ["ask", "A scan: only a picture", `This page holds no lines, only the dots of a picture${P.px ? ` (${_dwPdN(P.px)} across)` : ""}. Gir\u00EAk can look for the walls, columns, doors and windows in it. You check them, and will have more to correct by hand than with real lines. Texts, furniture and symbols stay a picture.`];
+  const pc = Math.round(100 * P.share), what = `${_dwPdPl(P.cnt, "line or shape", "lines and shapes")}${P.txt ? ` and ${_dwPdPl(P.txt, "text")}` : ""}`;
+  if(P.k === "lines") return ["ok", "Real lines", `${what} ${P.cnt + P.txt === 1 ? "was" : "were"} read from this page. They come in as objects that you can change, as from a DWG.${P.txt ? "" : " Its texts, if it shows any, are only lines."}`];
+  if(P.k === "both") return ["ok", "Real lines, over a picture", `${what} can be changed after the import. The picture, ${pc}% of the page, does not come in with them: if it is the plan itself, choose the picture below.`];
+  if(P.k === "scan") return ["ask", "A scan: only a picture", `This page holds no lines, only dots${P.px ? ` (${_dwPdN(P.px)} across)` : ""}. Gir\u00EAk can look for the walls, columns, doors and windows in it. Check them well: there is more to correct by hand than with real lines. Texts and furniture stay a picture.`];
   return ["ask", "Nothing to read on this page", "There are no lines and no picture on it that could be a plan."];
 }
 const _DW_PD_MISS = {pattern:["area filled with a pattern", "areas filled with a pattern"], shade:["area with a colour gradient", "areas with a colour gradient"], pic:["picture", "pictures"], glyph:["letter of a font that says nothing about its letters", "letters of a font that says nothing about its letters"]};
@@ -81,7 +89,7 @@ function dwPdMiss(P){
   const n = P.R && P.R.I ? P.R.I.length : 0, left = n ? Object.assign({pic:n}, P.left) : P.left, L = Object.keys(left).filter(k => left[k] > 0 && _DW_PD_MISS[k]).map(k => `${_dwPdN(left[k])} ${_DW_PD_MISS[k][left[k] === 1 ? 0 : 1]}`); return L.length ? `Not taken over: ${L.join(", ")}.` : "";
 }
 function dwPdScaleHTML(I, P, H, same){
-  const N = dwPdScale(I), uq = P.S.filter((q, i) => !P.S.some((z, j) => j < i && Math.abs(z.N / q.N - 1) < 0.004)), why = q => { const L = P.S.filter(z => Math.abs(z.N / q.N - 1) < 0.004), d = L.find(z => z.by === "dims"), t = L.find(z => z.by === "text"); return d ? `${_dwPdPl(d.n, "dimension")} on the page fit${d.n === 1 ? "s" : ""}${t ? ", and it is written there" : ""}` : t ? "written on the page" : "a guess, from its doors"; }, std = [20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 1000], op = (v, t) => `<option value="${v}" ${String(v) === String(I.N) ? "selected" : ""}>${t}</option>`;
+  const N = dwPdScale(I), uq = P.S.filter((q, i) => !P.S.some((z, j) => j < i && Math.abs(z.N / q.N - 1) < 0.004)), why = q => { const L = P.S.filter(z => Math.abs(z.N / q.N - 1) < 0.004), d = L.find(z => z.by === "dims"), t = L.find(z => z.by === "text"); return d ? `from ${_dwPdPl(d.n, "dimension")}${t ? " and its title" : ""}` : t ? "written on the page" : "a guess, from its doors"; }, std = [20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 1000], op = (v, t) => `<option value="${v}" ${String(v) === String(I.N) ? "selected" : ""}>${t}</option>`;
   const L = (same && H.upm ? [op("keep", `As the drawing is now: ${_dwPdNn(1000 * same.k / H.upm)}`)] : []).concat(uq.map(q => op(P.S.indexOf(q), `${_dwPdNn(q.N)} \u2014 ${why(q)}`)), [op("cal", "I will measure it on the plan")], std.filter(n => !P.S.some(q => Math.abs(q.N / n - 1) < 0.004)).map(n => op("s" + n, "1:" + n)), [op("own", "Another scale\u2026")]), out = [];
   const q = typeof I.N === "number" ? P.S[I.N] : null, dim = P.S.find(z => z.by === "dims"), say = P.S.find(z => z.by === "text" && z.key) || P.S.find(z => z.by === "text"), dr = P.S.length && P.S[0].door && P.S[0].N ? P.S[0].door / P.S[0].N : 0, dw = dr * N;
   if(N) out.push(`At ${_dwPdNn(N)} the page is ${dwFmtLen(P.w * N / 1000)} \u00D7 ${dwFmtLen(P.h * N / 1000)} m${dw ? `, and its doors are about ${dwFmtM(dwRound(dw, 2))} m wide` : ""}.`);
@@ -89,6 +97,7 @@ function dwPdScaleHTML(I, P, H, same){
   const warn = []; if(P.S.nts) warn.push("The page says that it is not to scale. Check a length that you know after the import.");
   if(dim && say && Math.abs(dim.N / say.N - 1) > 0.02) warn.push(`The page says ${escapeHtml(say.s)}, but its dimensions fit ${_dwPdNn(dim.N)}. It was probably printed at another size${q === dim ? ", so the dimensions are used" : ""}.`);
   if(N && dw && (dw < 0.55 || dw > 1.35) && !(dim && q === dim)) warn.push(`Doors about ${dwFmtM(dwRound(dw, 2))} m wide are unusual: the page may have been printed at another size. Check a length that you know.`);
+  if(q && P.k === "scan") warn.push("A scan is often a little larger or smaller than the paper was. Check a length that you know after the import.");
   if(q && q.by === "doors") warn.push("This scale is only a guess. Check a length that you know after the import.");
   if(I.N !== "keep" && same && H.upm && N && Math.abs(1000 * same.k / H.upm / N - 1) > 0.01) warn.push(`The drawing is at ${_dwPdNn(1000 * same.k / H.upm)} now. With ${_dwPdNn(N)} everything stays where it is on the plan, and its lengths in metres change.`);
   if(I.N === "keep" && dim && Math.abs(N / dim.N - 1) > 0.01) warn.push(`The dimensions on the page fit ${_dwPdNn(dim.N)}, a little off from the drawing. Choose it if the drawing was measured by eye.`);
@@ -100,7 +109,7 @@ function dwPdDraw(){
   const can = P.k === "lines" || P.k === "both", ways = can ? [pic("lines", "Lines that can be edited", "Walls, doors, texts and symbols, each an object"), pic("pic", "A picture under the drawing", "Nothing in it can be changed")] : [pic("walls", "The picture, and its walls read from it", "You check the walls, doors and windows before they are kept"), pic("trace", "Rough lines traced from the picture", "Lines and arcs as objects that can be moved and erased. No texts, and faint lines are missing"), pic("pic", "The picture only", "To draw over it")];
   const many = I.n > 1 && can, pages = I.n > 1 ? `<label class="dw-lbl" for="dwPdPage">Page</label><select id="dwPdPage" onchange="dwPdSet('no',this.value)">${Array.from({length:I.n}, (_, i) => { const q = I.pg.get(i + 1); return `<option value="${i + 1}" ${i + 1 === I.no ? "selected" : ""}>Page ${i + 1}${q ? " \u2014 " + ({lines:"lines", both:"lines and a picture", scan:"a scan", none:"empty"}[q.k]) : ""}</option>`; }).join("")}</select>` : "";
   const lays = lines && P.R ? pdlLayers(P.R, N || 100) : [], off = P.off || (P.off = new Set(lays.filter(l => !l.on).map(l => l.n)));
-  const miss = lines ? dwPdMiss(P) : "", up = H.has ? `<div class="dw-note pd-keep">${same ? "What is drawn already stays as it is. The page goes exactly where the plan lies now." : `What is drawn already stays as it is. The plan goes under it, in the middle${H.upm && N ? ", at the scale of the drawing" : ""}. You can move it into its place afterwards.`}</div>` : "";
+  const miss = lines ? dwPdMiss(P) : "", up = H.has ? `<div class="dw-note pd-keep">${same ? "What is drawn already stays as it is. The page goes exactly where the plan lies now." : `What is drawn already stays as it is. The plan goes under it, in the middle${H.upm && N ? ", at the scale of the drawing" : ""}. You can move it into its place afterwards.`}${H.own && (lines || I.how === "trace") ? ` ${_dwPdPl(H.own, "object")} that you added to the plan with the CAD tools stay${H.own === 1 ? "s" : ""} too. Changes to the old plan's own lines go with it.` : ""}</div>${H.own && !lines && I.how !== "trace" ? `<div class="dw-warn">${_dwPdPl(H.own, "object")} that you added to the plan with the CAD tools cannot lie on a picture, and go${H.own === 1 ? "es" : ""} with the old plan. To keep ${H.own === 1 ? "it" : "them"}, choose the lines.</div>` : ""}` : "";
   uiPatch(el, `${dwSheetHead("Import PDF", I.name)}
   <div class="dw-body">
     ${pages}
@@ -158,6 +167,9 @@ async function dwPdLines(I, P, H, N){
 }
 // The objects are stored and put under the drawing. scan: they were traced from a picture.
 async function dwPdPut(I, m, ext, A, pdf, scan){
+  const own = dwPdOwn(I.did); if(own && own.ents.length){ // what was added by hand to the plan before this one
+    const has = new Set(m.layers.map(l => l.n)); own.m.layers.forEach(l => { if(!has.has(l.n)) m.layers.push(l); }); m.blocks = Object.assign({}, own.m.blocks, m.blocks); m.ltypes = Object.assign({}, own.m.ltypes, m.ltypes); m.styles = Object.assign({}, own.m.styles, m.styles); m.ents = m.ents.concat(own.ents);
+  }
   const org = [ext.minX, ext.minY], enc = dwCadEncode(m, null, org, ext), put = await _dwCPutModel(enc, I.did, dwBusyMsg);
   if(put.tooBig){ // too much for objects in one drawing: the reader of large files takes a part of it, or fewer layers
     const blob = new Blob([pdlDxf(m)], {type:"application/dxf"}); window._dwImp = null; toast("This page holds too much to keep as objects at once: choose a part of it, or fewer layers", 6000); return dwBigOpen(I.did, {file:blob}, {name:I.name, fromPdf:1});
@@ -295,7 +307,7 @@ async function _dwPdMovePic(E, M){
   }
   _dwPdMoved(bg, M); if(bg.fid === b.fid) _dwBgCache.set(b.fid, dwBgImg(bg, E.bg.url)); E.tmp = null; dwSetMode("select"); dwEdApplyBg(E.id, bg, {org:E.d.org, upm:dwUpm(E.d), units:E.d.units}); saveToast("The plan was moved \u2713");
 }
-Object.assign(window, {dwPdOpen, dwPdDraw, dwPdHost, dwPdSame, dwPdScale, dwPdPlace, dwPdPicture, dwPdTraced, dwPdTrBg, dwPdUnder, dwPdNext, dwPdTap, dwPdHint, dwPdTmpSVG, dwPdMatrix, dwPdRough, dwPdFloors, dwPdLines, dwPdRead, dwPdGo});
+Object.assign(window, {dwPdOpen, dwPdDraw, dwPdHost, dwPdOwn, dwPdSame, dwPdScale, dwPdPlace, dwPdPicture, dwPdTraced, dwPdTrBg, dwPdUnder, dwPdNext, dwPdTap, dwPdHint, dwPdTmpSVG, dwPdMatrix, dwPdRough, dwPdFloors, dwPdLines, dwPdRead, dwPdGo});
 window._dwNetReady = _dwNetReady;
 // The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
 function _dwNetReady(){ return true; }

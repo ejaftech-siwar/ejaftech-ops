@@ -695,7 +695,7 @@ function _dwWlFeed(bg, u, opt){
       if(w && t === "P" && ent.w > 0 && ent.w / u >= 0.05){ for(let i = 0; i + 1 < n + (g.z ? 1 : 0); i++){ const j = (i + 1) % n; if(A && far(p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1])) continue; wide.push([p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1], ent.w / u]); } return; }
       if(k || w){ // a closed square, rectangle or circle of a column's size
         const B = x1 - x0, H = y1 - y0;
-        if(Math.max(B, H) <= 2.2 && Math.min(B, H) >= 0.12){ const kk = k || FK.has(g), c = _dwWlCol(p, n, g.z || (n > 3 && Math.hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.002), kk); if(c){ c.own = kk ? 1 : 0; cols.push(c); return; } }
+        if(Math.max(B, H) <= 2.2 && Math.min(B, H) >= (bg.scan ? 0.18 : 0.12)){ const kk = k || FK.has(g), c = _dwWlCol(p, n, g.z || (n > 3 && Math.hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.002), kk); if(c){ c.own = kk ? 1 : 0; cols.push(c); return; } }
       }
       if(n === 2){ put(p[0], p[1], p[2], p[3], (w ? 1 : 0) | base); return; }
       const z = !!g.z, R = _dwWlBends(p, n, z, tol), m = z ? n : n - 1;

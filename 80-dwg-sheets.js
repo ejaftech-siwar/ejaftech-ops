@@ -590,7 +590,7 @@ function dwShFloors(B){
 }
 function _dwShSeg(B){
   if(!B.fl) return ""; const n = new Set(B.fl.filter(o => o.k !== "" && o.k !== "x" && o.k !== "o").map(o => o.k)).size;
-  return `<div class="sh-ask"><b>This file holds ${B.fl.length} drawings side by side</b><div class="sh-seg" role="radiogroup" aria-label="What to make of it">
+  return `<div class="sh-ask"><b>${B.x && B.x.fromPdf ? `These pages hold ${B.fl.length} drawings` : `This file holds ${B.fl.length} drawings side by side`}</b><div class="sh-seg" role="radiogroup" aria-label="What to make of it">
     <button type="button" role="radio" aria-checked="${B.what === "bld"}" class="${B.what === "bld" ? "on" : ""}" onclick="dwShWhat('bld')"><b>A building</b><span>${n > 1 ? `${n} floors found, each its own drawing` : "each floor its own drawing"}</span></button>
     <button type="button" role="radio" aria-checked="${B.what !== "bld"}" class="${B.what !== "bld" ? "on" : ""}" onclick="dwShWhat('one')"><b>One plan</b><span>one of them, or the whole file</span></button></div></div>`;
 }
