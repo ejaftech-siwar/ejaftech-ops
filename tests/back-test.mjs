@@ -53,6 +53,7 @@ async function back(p, ms){
   while(Date.now() - t < 1500 && await h() === was) await sleep(20); await sleep(ms || 60);
 }
 const here = async p => p.url().includes("/index.html") ? p.evaluate(() => ({tab:state.tab, ids:BKT.ids(), place:BKT.place(), h:_gb.h, msg:(document.getElementById("toast") || {}).textContent || ""})).catch(() => ({tab:"OUT"})) : {tab:"OUT"};
+const left = p => p.evaluate(() => sessionStorage.getItem("gbLog")).catch(() => "");      // what the app did before it was left
 const quiet = p => p.evaluate(() => { const e = document.getElementById("toast"); if(e) e.textContent = ""; });      // the message of before is not taken for the one that comes
 const touch = async p => { await p.keyboard.press("F9"); await sleep(25); };      // a sign of the person that does nothing in the app
 
@@ -69,8 +70,9 @@ async function start(p){
   await p.goto(base + "out.html"); await p.mouse.click(100, 300); await p.goto(base + "index.html"); await p.waitForSelector("#loginEmail", {timeout:30000}).catch(() => {});
   await p.evaluate(async () => { for(const k of Object.keys(APP_PARTS)) await loadPart(k); });
   await p.addScriptTag({path:path.join(ROOT, "tests/tools/back-tour.js")}); await p.addScriptTag({path:path.join(ROOT, "tests/tools/reach.js")});
-  await p.evaluate(() => { window.fbSave = fbSave = async () => "server"; window.print = () => {}; window.__log = []; const go = history.go.bind(history), t0 = Date.now(); history.go = n => { __log.push(`${Date.now() - t0} go(${n}) at ${_gb.h}`); go(n); };
-    window.addEventListener("popstate", e => { __log.push(`${Date.now() - t0} at ${e.state && e.state.gb}, was ${_gb.h}${_gb.own ? ", own " + JSON.stringify(_gb.own.to) : ""}`); }, true); BKT.setup(); renderApp(); }); await sleep(500);
+  await p.evaluate(() => { window.fbSave = fbSave = async () => "server"; window.print = () => {}; window.__log = []; const go = history.go.bind(history), ps = history.pushState.bind(history), t0 = Date.now(), put = t => { __log.push(`${Date.now() - t0} ${t}`); try{ sessionStorage.setItem("gbLog", __log.slice(-16).join(" | ")); }catch(e){} };      // kept in the tab, to be read after the app was left
+    history.go = n => { put(`go(${n}) at ${_gb.h}/${history.state && history.state.gb}`); go(n); }; history.pushState = (s, t) => { ps(s, t); put(`push ${s.gb}${_gb.tap ? "" : " without a touch"}`); }; window.addEventListener("keydown", () => put("touch"), true);
+    window.addEventListener("popstate", e => { put(`at ${e.state && e.state.gb}, was ${_gb.h}${_gb.own ? ", own " + JSON.stringify(_gb.own.to) : ""}`); }, true); BKT.setup(); renderApp(); }); await sleep(500);
 }
 await start(p);
 
@@ -93,9 +95,9 @@ for(let i = 0; i < N; i++){
         await p.evaluate(i => { BKT.C[i].f(); _gb.form.hand = true; }, i); await back(p); const q = await here(p);
         if(q.ids[0] !== ".ui-dlg-wrap") why.push("no question: " + JSON.stringify(q.ids)); else { asked++; await back(p); const r = await here(p); if(JSON.stringify(r.ids) !== JSON.stringify(b.ids)) why.push("Stay: " + JSON.stringify(r.ids)); await back(p); await p.evaluate(() => { [...document.querySelectorAll(".ui-dlg-wrap")].find(x => !x._gone).querySelector(".ok").click(); }); await sleep(60); }
       } else await back(p);
-      const d = await here(p); if(d.tab === "OUT"){ why.push("LEFT THE APP"); bad.push(`${c.n} [${way}]: ${why.join("; ")}`); await start(p); continue; }
+      const d = await here(p); if(d.tab === "OUT"){ why.push("LEFT THE APP: " + await left(p)); bad.push(`${c.n} [${way}]: ${why.join("; ")}`); await start(p); continue; }
       if(JSON.stringify(d.ids) !== JSON.stringify(a.ids)) why.push(`left ${JSON.stringify(d.ids)}, not ${JSON.stringify(a.ids)}`); if(d.place !== a.place && d.place !== c.left) why.push(`on ${d.place}, not ${a.place}`);
-      if(!d.ids.length){ await quiet(p); await back(p, 160); const e = await here(p); if(e.tab === "OUT") why.push("the next Back LEFT THE APP"); else if(d.tab !== "Dashboard" ? e.place === d.place : !/once more/.test(e.msg)) why.push(`the next Back did nothing on ${d.place}`); if(e.tab === "OUT") await start(p); }
+      if(!d.ids.length){ await quiet(p); await back(p, 160); const e = await here(p); if(e.tab === "OUT") why.push("the next Back LEFT THE APP: " + await left(p)); else if(d.tab !== "Dashboard" ? e.place === d.place : !/once more/.test(e.msg)) why.push(`the next Back did nothing on ${d.place}`); if(e.tab === "OUT") await start(p); }
     }catch(e){ why.push("ERR " + String(e.message).slice(0, 240)); if(!p.url().includes("/index.html")) await start(p); }
     if(why.length) bad.push(`${c.n} [${way}]: ${why.join("; ")} \u00B7 ${await p.evaluate(() => __log.slice(-6).join(" | ")).catch(() => "")}`);
   }
@@ -122,6 +124,18 @@ console.log("Back in the moment in which the app takes its spare entries away");
     if(!/once more/.test(s.msg)) lost.push(`${ms}: ${s.h} \u00B7 ${await p.evaluate(() => __log.slice(-5).join(" | "))}`);
   }
   lost.forEach(t => console.log("    " + t)); ok(!lost.length && at0.every(h => h === 0), `none of ${n} Backs is lost, at any moment after a window closed by its own button (${lost.length} were; ${[...new Set(at0)]})`);
+}
+
+console.log("Back twice in a row on the first page, the second at any moment after the first has closed a window");
+{
+  await start(p); await touch(p); const lost = []; let n = 0;
+  for(let k = 0; k < 90; k++){
+    const ms = (k * 7) % 300, by = k % 3; await p.evaluate(by => { if(by === 0) document.getElementById("fab").click(); else if(by === 1) toggleMoreSheet(true); else uiChoose("Pick", [{v:1, label:"One"}]); }, by); await sleep(50); if(k % 4) await touch(p); else await p.keyboard.press("F9"); await sleep((k % 4) * 40); await quiet(p);
+    await back(p, ms); if(at) click(...at); else await p.goBack({waitUntil:"commit", timeout:1500}).catch(() => {}); await sleep(430); n++; const s = await here(p);
+    if(s.tab === "OUT"){ lost.push(`${k}, ${ms} ms: LEFT THE APP: ${await left(p)}`); await start(p); await touch(p); continue; }
+    if(s.ids.length || s.h !== 0 || !/once more/.test(s.msg)) lost.push(`${k}, ${ms} ms: ${JSON.stringify(s.ids)} ${s.h} \u00B7 ${await left(p)}`); await touch(p); await sleep(30);
+  }
+  lost.slice(0, 12).forEach(t => console.log("    " + t)); ok(!lost.length, `the second Back says "once more" and stays in the app, ${n} times (${lost.length} did not)`);
 }
 
 console.log("A phone that is busy while the app takes its spare entries away");

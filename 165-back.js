@@ -323,6 +323,10 @@ window.addEventListener("popstate", e => gbPop(e.state));
   if(!e.isTrusted || (n === "keydown" && /^(Escape|Shift|Control|Alt|AltGraph|Meta|CapsLock|NumLock|ScrollLock|Fn)$/.test(e.key))) return;      // what Chrome does not count as a touch either
   _gb.tap = true; _gb.said = false; if(n !== "mousedown") _gb.down = 0; gbSoon();
 }, {capture:true, passive:true}));
+// v388: what a touch opens at once has its entries in the same moment, after the button has done its work. The clock above comes later, on a busy
+// phone much later; a Back in between closed the window and left none, and the next Back left the app without a word.
+function gbNow(){ if(_gb.tap && _gb.h < 2 && !_gb.own) gbSync(); }
+["click", "keydown"].forEach(n => window.addEventListener(n, gbNow, {passive:true}));
 window.addEventListener("pointerdown", () => { _gb.down = Date.now(); }, {capture:true, passive:true});
 window.addEventListener("pointercancel", () => { _gb.down = 0; }, {capture:true, passive:true});
 ["input", "change", "click"].forEach(n => window.addEventListener(n, e => { const c = _gb.form && document.getElementById("content"); if(c && c.contains(e.target)) _gb.form.hand = true; }, {capture:true, passive:true}));
