@@ -131,6 +131,3 @@ window.sxUse = async function(){
   V.used = 1; V.pick.forEach(q => { q.on = 0; q.own = 1; }); V.ln.forEach(l => { l.on = false; l.has = true; }); S.tab = up.length ? "ph" : "rm"; sxDrop(S); svAgain(); toast(`${up.length} picture${up.length === 1 ? "" : "s"}${doors ? ` and ${doors} door${doors === 1 ? "" : "s"}` : ""} put into the plan. Type the measures in step 2, or measure on the pictures`);
 };
 Object.assign(window, {sxLook, sxShift, sxTurn, sxParts, sxPart, sxRound, sxBest, sxWall, svVideoHTML, sxDrop});
-window._dwNetReady = _dwNetReady;
-// The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
-function _dwNetReady(){ return true; }
