@@ -51,6 +51,9 @@ What was wrong, and what is put right:
 - **Each page a drawing of its own** of the same project, with its own scale, layers and texts; the first goes onto the drawing one is in when that is empty. A single page that is chosen in a drawing with another page of the same file also gets a drawing of its own; it replaces that page only when one says so. At the end a list says what was made and which drawings still need a scale.
 - **Or the floors of one building**, as before, now with their own colours and widths; each floor has to have a scale first. What two sheets of one floor have in common comes in once.
 
+### 4. Back (165)
+- A Back within a few hundredths of a second after a touch, or while a phone was busy with what the touch had opened, closed the window, and the next Back left the app without saying "Go back once more to leave Girêk". The entries that Back needs came by the clock, a moment after the touch. They come with the touch itself now.
+
 ### What changes for drawings saved before v388
 Nothing by itself: a PDF plan imported before v388 keeps the look it had, and counts and prints as before. Import its page again for the new look: it goes exactly where it lay, and what was drawn stays.
 
@@ -69,6 +72,7 @@ Nothing by itself: a PDF plan imported before v388 keeps the look it had, and co
 - `tests/checks-v388.cjs`, 34 checks.
 - `tests/browser-test.mjs`: a file of four sheets at 402 px: names and pictures, three chosen, two fingers, two taps on a wall, the question, three drawings; then the plan against the page of pdf.js, and its walls.
 - Changed because the way through the window changed: in `tests/browser-test.mjs` the two pages that become floors (v385) and the file of fourteen pages (v387) are chosen from their pictures; the v387 check now looks at both windows. `tests/checks-v385.cjs`: the mark that the part is whole stands in the new last file. What they ask for is the same.
+- `tests/checks-v386.cjs`, one check more, and `tests/back-test.mjs`: two Backs in a row on the first page, 90 times, the second at any moment after the first. What the app did before it was left is printed.
 - `tests/tools/tap-through.js` and `pictures.js`: the pages, the list, a page seen closely, a length on it, what was made.
 
 ### Known limits

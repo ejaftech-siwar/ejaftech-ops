@@ -130,7 +130,7 @@ console.log("Back twice in a row on the first page, the second at any moment aft
 {
   await start(p); await touch(p); const lost = []; let n = 0;
   for(let k = 0; k < 90; k++){
-    const ms = (k * 7) % 300, by = k % 3; await p.evaluate(by => { if(by === 0) document.getElementById("fab").click(); else if(by === 1) toggleMoreSheet(true); else uiChoose("Pick", [{v:1, label:"One"}]); }, by); await sleep(50); await touch(p); await sleep(40 + (k % 5) * 30); await quiet(p);
+    const ms = (k * 7) % 300, by = k % 3; await p.evaluate(by => { if(by === 0) document.getElementById("fab").click(); else if(by === 1) toggleMoreSheet(true); else uiChoose("Pick", [{v:1, label:"One"}]); }, by); await sleep(50); if(k % 4) await touch(p); else await p.keyboard.press("F9"); await sleep((k % 4) * 40); await quiet(p);
     await back(p, ms); if(at) click(...at); else await p.goBack({waitUntil:"commit", timeout:1500}).catch(() => {}); await sleep(430); n++; const s = await here(p);
     if(s.tab === "OUT"){ lost.push(`${k}, ${ms} ms: LEFT THE APP: ${await left(p)}`); await start(p); await touch(p); continue; }
     if(s.ids.length || s.h !== 0 || !/once more/.test(s.msg)) lost.push(`${k}, ${ms} ms: ${JSON.stringify(s.ids)} ${s.h} \u00B7 ${await left(p)}`); await touch(p); await sleep(30);

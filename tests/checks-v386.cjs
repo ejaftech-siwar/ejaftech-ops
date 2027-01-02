@@ -62,6 +62,10 @@ for(const how of ["follow it", "are dropped for it", "and it become one way"]) a
 await T("the app's own steps back that arrive late, because the phone was busy opening a drawing, are not taken for a Back: the drawing stays", `
   H.touch(); put("w"); H.touch(); open = []; H.touch(); await zz(260); const d = H.due.length; const t = Date.now(); while(Date.now() - t < 1400); put("drawing"); gbSync(); gbSync(); await zz(20); gbSync(); const g = H.due.length; H.run(); await zz(5);
   const a = open.length, b = log.length, h = H.at(); H.touch(); H.press(); await zz(2); return d === 1 && g === 1 && a === 1 && b === 0 && h === 1 && !open.length && !H.out || J([d, g, a, b, h, open, H.out]);`);
+await T("a window that a touch opened has its entries at once (v388): a Back before the clock comes closes it, and the next one speaks instead of leaving the app", `
+  const way = async now => { Object.assign(_gb, {h:0, tap:false, said:false, own:null}); const h = __hist(); history = window.history = h.api; h.api.replaceState({gb:0}); __touch = () => { _gb.tap = true; _gb.said = false; gbSync(); }; h.touch(); await zz(2); __touch = () => { _gb.tap = true; _gb.said = false; }; open = []; said = [];
+    h.touch(); open.unshift({id:"quick"}); if(now) gbNow(); const at = h.at(); h.press(); await zz(2); const a = open.length; await zz(2); h.run(); h.press(); await zz(2); clearTimeout(_gb.q); clearTimeout(_gb.q2); clearTimeout(_gb.tm); _gb.q = _gb.tm = 0; return [at, a, h.out, said.length, h.bare].join(); };
+  const a = await way(true), b = await way(false); return a === "8,0,false,1,0" && b === "1,0,true,0,0" || J([a, b]);`);
 await T("the app started anew on an entry of a window that is gone goes back to its first entry by itself", `
   H.touch(); put("a", "b"); H.touch(); open = []; _gb.trail.length = 1; await rest(); return H.at() === 1 && _gb.h === 1 || J([H.at(), _gb.h]);`);
 await T("on the sign-in screen nothing of the person before is gone back to", `
